@@ -26,3 +26,10 @@ plugins/<name>/                    # one folder per plugin, each with its own .c
 4. Push. Teammates pick the change up with `/plugin update <name>@verifiedbyhumans`.
 
 Local use without installing: `claude --plugin-dir plugins/<name>`.
+
+## Other agents
+
+Each plugin's `skills/<skill>/` directory follows the Agent Skills format and is the portable unit. Copy or
+link it into the directory your agent reads skills from (Codex: `.agents/skills` in the repo or
+`~/.agents/skills`); each skill ships `scripts/install-skill.sh` for that. The `agents/` and `workflows/`
+folders at the plugin level are Claude Code accelerators and are not needed elsewhere.

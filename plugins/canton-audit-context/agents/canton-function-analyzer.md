@@ -20,7 +20,7 @@ observation underneath is usually still worth keeping; restate it as the structu
    section before open questions titled **Canton slots** with authority, visibility, time, threshold and
    reproduction written out in prose with lines.
 2. **The structured record** you return. A compact index into the prose. It carries the generic fields and
-   the five Canton fields defined in `{baseDir}/skills/canton-audit-context/resources/CANTON_RECORD_FIELDS.md`.
+   the five Canton fields defined in `{baseDir}/skills/canton-audit-context/references/CANTON_RECORD_FIELDS.md`.
 
 ## Read the callees, across repositories
 
@@ -72,8 +72,8 @@ complete analysis; leaving them unwritten is not.
 
 ## Reference
 
-- Canton domain notes: `{baseDir}/skills/canton-audit-context/resources/CANTON_DOMAIN_NOTES.md`
-- Record fields: `{baseDir}/skills/canton-audit-context/resources/CANTON_RECORD_FIELDS.md`
-- Worked examples from the pinned code: `{baseDir}/skills/canton-audit-context/resources/CANTON_WORKED_EXAMPLES.md`
+- Canton domain notes: `{baseDir}/skills/canton-audit-context/references/CANTON_DOMAIN_NOTES.md`
+- Record fields: `{baseDir}/skills/canton-audit-context/references/CANTON_RECORD_FIELDS.md`
+- Worked examples from the pinned code: `{baseDir}/skills/canton-audit-context/references/CANTON_WORKED_EXAMPLES.md`
 - The prose layout is the generic one from `audit-context-building`: purpose, inputs and assumptions, outputs
   and effects, block by block, cross-function dependencies, open questions.

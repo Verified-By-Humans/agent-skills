@@ -6,5 +6,6 @@
     "name": "Verified By Humans",
     "url": "https://github.com/Verified-By-Humans/claude-plugins"
   },
-  "homepage": "https://github.com/Verified-By-Humans/claude-plugins/tree/main/plugins/canton-audit-context"
+  "homepage": "https://github.com/Verified-By-Humans/claude-plugins/tree/main/plugins/canton-audit-context",
+  "license": "CC-BY-SA-4.0"
 }

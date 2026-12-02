@@ -1,0 +1,7 @@
+interface:
+  display_name: "Canton audit context"
+  short_description: "Build audit context for Canton Network code (Daml, Splice, Canton nodes, BFT orderer) before hunting for bugs."
+  default_prompt: "Use $canton-audit-context to build the audit context dossier for this path before any vulnerability hunting. Follow the procedure in SKILL.md: orient, analyze each selected function to disk, synthesize."
+  brand_color: "#1F3A5F"
+policy:
+  allow_implicit_invocation: true

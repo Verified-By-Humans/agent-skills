@@ -1,86 +1,98 @@
 ---
 name: canton-audit-context
-description: Build audit context for Canton Network code before hunting for bugs in it - Daml templates and choices, Splice services and triggers, Canton participant, sequencer, mediator and topology code, and the BFT orderer. Use when starting an audit, threat model or differential review of anything that mentions Canton, Daml, Splice, the Global Synchronizer, DSO, Super Validators, validators, sequencers, mediators or topology transactions. For code that is none of these, use audit-context-building instead.
-allowed-tools: Workflow Task Read Grep Glob
+description: Build audit context for Canton Network code before hunting for bugs in it - Daml templates and choices, Splice services and triggers, Canton participant, sequencer, mediator and topology code, and the BFT orderer. Use when starting an audit, threat model or differential review of anything that mentions Canton, Daml, Splice, the Global Synchronizer, DSO, Super Validators, validators, sequencers, mediators or topology transactions. Produces one prose analysis per function plus a dossier; records authority, visibility, time, threshold and a reproduction vehicle per function. For code that is none of these, use a generic audit-context skill instead.
+license: CC-BY-SA-4.0. Derivative of Trail of Bits' audit-context-building; see NOTICE at the plugin root.
+compatibility: Any agent that reads SKILL.md and can read files, write files and run Python 3 for the helper scripts. Claude Code additionally gets a parallel workflow and a dedicated analyzer agent.
+metadata:
+  author: verifiedbyhumans
+  version: "0.2.0"
+  companion: canton-audit-kit
+allowed-tools: Read Grep Glob Write Bash(python3:*) Bash(node:*) Workflow Task
 ---
 
 # Canton Audit Context
 
-A specialisation of Trail of Bits' `audit-context-building`. Same discipline: understanding, not verdicts;
-one subagent per function; prose to disk; a compact record back; `nothing found` wherever the code counts on
-something nothing establishes. What changes is what the subagents are told to look for, where they are
-allowed to follow a call, and what the record has slots for.
+Understanding before verdicts. This skill maps a piece of Canton Network code function by function, writes
+one prose analysis per function to disk, and ends with a dossier the hunting phase works from. It never
+names a vulnerability, rates severity or proposes a fix; an assumption nothing enforces is written down as
+exactly that, with the words `nothing found`, so the hunting phase can list them.
+
+It is a Canton specialisation of Trail of Bits' `audit-context-building`. Three things are Canton-specific:
+what counts as an entrypoint, that a callee in another repository is read rather than treated as a black
+box, and five extra slots in every record.
 
 ## When to use
 
-At the start of a Canton engagement, or of a new target inside one: a Daml package, a Splice app, a Canton
-module, the orderer. Also before a differential review of an upgrade, to build context on the new code once
-so the diff is judged against something.
+At the start of a Canton engagement or of a new target inside one: a Daml package, a Splice app, a Canton
+module, the orderer. Before a differential review of an upgrade, to build context on the new code once.
 
-## When not to use
+Not for code you already hold a dossier for, and not for non-Canton code.
 
-Not for naming vulnerabilities, rating severity or writing reproductions. Not for code you already hold a
-dossier for: check `examples/` in the audit kit first. Not for non-Canton code; route that to
-`audit-context-building`.
+## The procedure, for any agent
 
-## Do not analyze in this context
+Three steps. Each step's prompt is a template under `references/prompts/`, rendered with
+`scripts/render-prompt.py`; each step's output is JSON matching a schema under `assets/schemas/`, checked
+with `scripts/validate-record.py`. Run step 2 in a fresh context per function: the prose is long and the
+context that will use the dossier must survive.
 
-Dispatch it. The prose is long and this context has to survive to use it.
+Before starting, decide the **pin** (the version pair, e.g. `Splice 0.10.4 / Canton 3.7.5`) and the
+**roots** (a map from library to checkout path, so calls into Canton from Splice are followed). Run
+`scripts/check-roots.py` to confirm the roots exist. Optional inputs: **seeds** (functions to analyze
+first, e.g. from the audit kit's `checks/` inventories) and **hypotheses** (statements the dossier must
+confirm, refute or leave open, e.g. the threat model's section 11).
 
-- **A directory or more than one function:** run
-  `/canton-audit-context:canton-audit-context {"path": "<dir>", "focus": "<what>", "pin": "<pair>"}`.
-  It orients with the Canton entrypoint taxonomy, analyzes each function in its own subagent, and writes
-  `<outDir>/DOSSIER.md` plus one file per function under `<outDir>/functions/`.
-- **One function:** dispatch the `canton-audit-context:canton-function-analyzer` agent at it with the same
-  rules (pin, roots) in the prompt.
+1. **Orient.** Render `orient` with the path, pin, focus, roots and seeds. Read broadly and shallowly. Return
+   modules, actors, state, protocol-version gates, and entrypoints each tagged with a kind: `daml-choice`,
+   `daml-create`, `http-route`, `trigger`, `grpc-service`, `topology-mapping`, `console-command`,
+   `p2p-frame`, `other`. Rank up to 40 candidate functions. Save as `orientation.json`.
+2. **Analyze**, one function per fresh context. Render `analyze` with the function, file, why, the
+   orientation as context, the roots and the output path `<outDir>/functions/NN-<name>.md`. Write the prose
+   per `references/ANALYSIS_FORMAT.md` plus a **Canton slots** section; return the record. Append each
+   record to `records.jsonl`. The rules that matter most are in `references/CANTON_RECORD_FIELDS.md` and
+   the examples in `references/CANTON_WORKED_EXAMPLES.md`.
+3. **Synthesize.** Run `scripts/collect-unestablished.py <outDir>` to gather every `nothing found`. Render
+   `synthesize` with the orientation, the records and the hypotheses. Write `<outDir>/DOSSIER.md` with the
+   twelve numbered sections the prompt lists, and return the summary.
 
-Arguments the workflow takes, all optional except `path`:
+Keep the limit sensible: twelve functions per run by default, forty at most. Large Canton modules are run
+per target directory with a focus, not whole.
 
-| Argument | Meaning | Default |
-|---|---|---|
-| `path` | directory to orient over | `.` |
-| `focus` | restrict orientation to this and what it calls | whole path |
-| `limit` | functions to analyze | budget-derived, at most 40 |
-| `outDir` | where prose and dossier land | `audit-context` |
-| `pin` | the version pair every file is stamped with, e.g. `Splice 0.10.4 / Canton 3.7.5` | `unpinned` |
-| `roots` | map of library or repo to checkout path, so calls are followed across repositories | the audit kit layout |
-| `seeds` | candidates to analyze first, e.g. from `checks/` inventories | none |
-| `hypotheses` | statements the dossier must confirm, refute or leave open, e.g. chapter 01 section 11 | none |
-| `exclude` | glob fragments orientation skips | tests, vendored Canton inside Splice, generated code |
+## With Claude Code
 
-Presets for the audit kit's phase 7 targets are in the README of this plugin. The first run is the topology
-processing directory with focus on authorization.
+The same three steps run as one parallel workflow:
+`/canton-audit-context:canton-audit-context {"path": "...", "focus": "...", "pin": "...", "outDir": "...", "roots": {...}, "seeds": [...], "hypotheses": [...]}`.
+It dispatches `canton-audit-context:canton-function-analyzer` per function. The workflow's prompts and
+schemas are the same text as the templates and JSON files here; `scripts/export-schemas.mjs --check`
+confirms they have not drifted. For a single function, dispatch the analyzer agent directly with the pin
+and roots in the prompt.
 
-## What is different from the generic skill
+## What is different from a generic context pass
 
-1. **Entrypoints have five kinds.** Daml choice (with its controller and whether it is `nonconsuming`),
-   HTTP route (with its openapi tag and auth scheme), automation trigger (with the party it acts as), gRPC
-   service (admin, sequencer, ledger), topology mapping (with its required authorizers). Orientation names
-   the kind of every entrypoint. `resources/CANTON_DOMAIN_NOTES.md` defines each.
-2. **A callee in another repository is not a black box.** Splice calls Canton; the SV app calls the
-   participant admin API; the orderer calls the topology client. When `roots` names the checkout for that
-   library at the pinned version, the analyzer reads it and records the call as
-   `cross-repo-source-available`. Only code that is genuinely absent is adversarial.
-3. **Four more slots in the record.** Authority (which parties act, and whether the body carries a stronger
-   party's authority), visibility (which inputs are disclosed contracts or Scan-supplied context), time
-   (effective time, ledger time, protocol-version gates), threshold (which n and f the function relies on
-   and where that number comes from). `resources/CANTON_RECORD_FIELDS.md` defines them.
-4. **A reproduction vehicle per record.** Daml Script, integration test, BFT simulation, LocalNet, or none.
-   Daml Script checks authority and visibility only; a claim about confirmation, ordering or topology needs
-   one of the others.
-5. **A dossier shaped like the threat model.** Thresholds derived from one number, effective-time and
-   protocol-version windows, and the status of every hypothesis handed in.
-6. **Every file carries the pin.** Findings state which pair they were read on; the records must too.
+1. **Entrypoints have kinds**, and a Daml choice's record carries its controller and the signatories whose
+   authority the body runs with. `references/CANTON_DOMAIN_NOTES.md` defines each kind.
+2. **A callee in another checkout is `cross-repo-source-available`.** Splice calls Canton; the SV app
+   calls the participant admin API; the orderer calls the topology client. Follow the one path the caller
+   depends on. Only code absent from every root is adversarial.
+3. **Five slots per record.** Authority, visibility, time, threshold, reproduction. Empty is written as
+   `none` with a reason.
+4. **The dossier has a thresholds table and a time table.** Thresholds derived from one count, read from
+   different places; topology read at a snapshot and acted on later; protocol-version gates and which side
+   is live.
+5. **Every file carries the pin.**
 
 ## What comes back, and how to read it
 
-The same as the generic skill: the index, the `nothing found` assumptions, the open questions. Plus the
-hypothesis table: each line of chapter 01 section 11 that went in comes back confirmed with a citation,
-refuted with a citation, or open with the name of the file to read next.
+The `nothing found` list and the open questions, as in the generic skill. Plus the hypothesis table: each
+statement handed in comes back confirmed with a citation, refuted with a citation, or open with the file to
+read next. Where two records disagree, both are quoted; that is a fact about the code.
 
-## Resources
+## Files
 
-- `resources/CANTON_DOMAIN_NOTES.md`: ways in, actors, persistent state and black boxes on Canton.
-- `resources/CANTON_RECORD_FIELDS.md`: the four added record fields and the reproduction slot.
-- `resources/CANTON_WORKED_EXAMPLES.md`: a Daml choice and a Scala trigger, from the pinned code.
-- The generic format still applies: `audit-context-building`'s `ANALYSIS_FORMAT.md` for the prose layout.
+- `references/CANTON_DOMAIN_NOTES.md`: ways in, actors, persistent state, black boxes on Canton.
+- `references/CANTON_RECORD_FIELDS.md`: the five slots and the call kinds.
+- `references/CANTON_WORKED_EXAMPLES.md`: a Daml choice and a Scala trigger from the pinned code.
+- `references/ANALYSIS_FORMAT.md`: the prose layout (Trail of Bits, unchanged).
+- `references/prompts/`: the three prompt templates.
+- `assets/schemas/`: orientation, record and synthesis schemas.
+- `scripts/`: `render-prompt.py`, `validate-record.py`, `collect-unestablished.py`, `check-roots.py`,
+  `export-schemas.mjs`, `install-skill.sh`.

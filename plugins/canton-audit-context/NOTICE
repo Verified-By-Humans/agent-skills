@@ -1,0 +1,11 @@
+canton-audit-context is a derivative of "audit-context-building" by Omar Inuwa,
+Trail of Bits (https://github.com/trailofbits/claude-code-config), licensed
+under Creative Commons Attribution-ShareAlike 4.0 International. The workflow
+structure, the analysis format (references/ANALYSIS_FORMAT.md, copied verbatim)
+and the agent instructions derive from that work. This plugin is distributed
+under the same license; see LICENSE.
+
+Changes by Verified By Humans: Canton Network domain notes, the Canton record
+fields, the worked examples from Splice and Canton source, the orientation
+taxonomy, cross-repository call following, the prompt templates, schemas and
+scripts that make the skill usable outside Claude Code.
