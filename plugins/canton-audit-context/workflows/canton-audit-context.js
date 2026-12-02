@@ -1,0 +1,414 @@
+export const meta = {
+  name: 'canton-audit-context',
+  description: 'Build a Canton audit context dossier: orient with the Canton entrypoint taxonomy, analyze each function to disk following calls across the Splice and Canton checkouts, synthesize a threat-model-shaped system model',
+  whenToUse:
+    'Before vulnerability hunting on Canton Network code (Daml, Splice, Canton nodes, the BFT orderer). Pass a path, or {path, focus, limit, outDir, pin, roots, seeds, hypotheses, exclude}.',
+  phases: [
+    { title: 'Orient', detail: 'modules, entrypoints by kind, actors, state, protocol-version gates; rank functions' },
+    { title: 'Analyze', detail: 'one agent per function; prose to disk; record with authority, visibility, time, threshold' },
+    { title: 'Synthesize', detail: 'cross-function invariants, thresholds table, time windows, hypothesis status, fragility' },
+  ],
+}
+
+const target = typeof args === 'string' ? { path: args } : args ?? {}
+const root = target.path ?? '.'
+const focus = target.focus ?? null
+const outDir = target.outDir ?? 'audit-context'
+const pin = target.pin ?? 'unpinned'
+const seeds = Array.isArray(target.seeds) ? target.seeds : []
+const hypotheses = Array.isArray(target.hypotheses) ? target.hypotheses : []
+
+// Where a call can be followed to. The audit kit's layout is the default; override per engagement.
+// Agents verify a root exists before relying on it.
+const roots = target.roots ?? {
+  'canton 3.7.5 (steady state)': 'canton-3.7.5/community',
+  'splice 0.10.4 (steady state)': 'splice-0.10.4',
+  'canton 3.6.1 (upgrade pair)': 'canton/community',
+  'splice 0.9.1 (upgrade pair)': 'splice-0.9.1',
+  'kit checks and examples': 'checks, examples',
+}
+
+// Things orientation must not count: tests, the Canton copy vendored inside Splice, generated bindings.
+const exclude = target.exclude ?? [
+  '**/src/test/**',
+  '**/*-test/**',
+  'splice*/canton/**',
+  'splice*/canton-fork/**',
+  '**/*Grpc.scala',
+  '**/openapi-ts-client/**',
+  '**/target/**',
+  '**/node_modules/**',
+  '**/.daml/**',
+]
+
+const ENTRYPOINT_KINDS = ['daml-choice', 'daml-create', 'http-route', 'trigger', 'grpc-service', 'topology-mapping', 'console-command', 'p2p-frame', 'other']
+
+const ORIENTATION_SCHEMA = {
+  type: 'object',
+  required: ['modules', 'entrypoints', 'actors', 'state', 'candidates'],
+  properties: {
+    modules: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['name', 'path', 'role'],
+        properties: { name: { type: 'string' }, path: { type: 'string' }, role: { type: 'string' } },
+      },
+    },
+    entrypoints: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['name', 'file', 'kind', 'reachableBy'],
+        properties: {
+          name: { type: 'string' },
+          file: { type: 'string' },
+          kind: { type: 'string', enum: ENTRYPOINT_KINDS },
+          reachableBy: { type: 'string', description: 'which actor can reach this and how: controller party, openapi tag and auth scheme, acting party of a trigger, member role, required authorizers' },
+          authorityCarried: { type: 'string', description: 'for a Daml choice: the template signatories whose authority the body runs with; for a trigger: the party it acts as; else "n/a"' },
+        },
+      },
+    },
+    actors: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['name', 'trust'],
+        properties: {
+          name: { type: 'string' },
+          trust: { type: 'string', enum: ['untrusted', 'semi-trusted', 'trusted', 'unclear'] },
+          note: { type: 'string' },
+        },
+      },
+    },
+    state: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['name', 'file', 'writtenBy'],
+        properties: {
+          name: { type: 'string' },
+          file: { type: 'string' },
+          writtenBy: { type: 'array', items: { type: 'string' } },
+          timeIndexed: { type: 'string', description: 'if topology state: read at which snapshot or effective time; else "no"' },
+        },
+      },
+    },
+    protocolVersionGates: {
+      type: 'array',
+      description: 'Branches on ProtocolVersion seen while orienting, with file and the versions on each side.',
+      items: { type: 'object', required: ['file', 'condition'], properties: { file: { type: 'string' }, condition: { type: 'string' } } },
+    },
+    candidates: {
+      type: 'array',
+      description: 'Functions worth per-function depth, most important first. Seeds first if any were given.',
+      items: {
+        type: 'object',
+        required: ['name', 'file', 'why'],
+        properties: {
+          name: { type: 'string' },
+          file: { type: 'string' },
+          why: { type: 'string' },
+          kind: { type: 'string', enum: ENTRYPOINT_KINDS },
+        },
+      },
+    },
+    language: { type: 'string', description: 'daml | scala | mixed | other' },
+  },
+}
+
+const CANTON_FIELDS = {
+  authority: {
+    type: 'object',
+    required: ['actingParties', 'carriesAuthorityOf', 'evidence'],
+    properties: {
+      actingParties: { type: 'array', items: { type: 'string' } },
+      carriesAuthorityOf: { type: 'array', items: { type: 'string' } },
+      evidence: { type: 'string' },
+    },
+  },
+  visibility: {
+    type: 'array',
+    description: 'Inputs that arrive by disclosure or from Scan or another context source, each with what checks it.',
+    items: { type: 'string' },
+  },
+  time: {
+    type: 'object',
+    required: ['effectiveTime', 'ledgerTime', 'protocolVersionGates'],
+    properties: {
+      effectiveTime: { type: 'string' },
+      ledgerTime: { type: 'string' },
+      protocolVersionGates: { type: 'array', items: { type: 'string' } },
+    },
+  },
+  threshold: {
+    type: 'object',
+    required: ['dependsOn', 'source'],
+    properties: { dependsOn: { type: 'string' }, source: { type: 'string' } },
+  },
+  reproduction: {
+    type: 'object',
+    required: ['vehicle', 'why'],
+    properties: {
+      vehicle: { type: 'string', enum: ['daml-script', 'integration-test', 'bft-simulation', 'localnet', 'none'] },
+      why: { type: 'string' },
+    },
+  },
+  pin: { type: 'string' },
+}
+
+const RECORD_SCHEMA = {
+  type: 'object',
+  required: ['function', 'file', 'analysisFile', 'invariants', 'assumptions', 'calls', 'openQuestions', 'authority', 'visibility', 'time', 'threshold', 'reproduction', 'pin'],
+  properties: {
+    function: { type: 'string' },
+    file: { type: 'string' },
+    lines: { type: 'string' },
+    analysisFile: { type: 'string' },
+    invariants: {
+      type: 'array',
+      items: { type: 'object', required: ['claim', 'evidence'], properties: { claim: { type: 'string' }, evidence: { type: 'string' } } },
+    },
+    assumptions: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['claim', 'establishedBy'],
+        properties: { claim: { type: 'string' }, establishedBy: { type: 'string', description: 'the function or line, or "nothing found"' } },
+      },
+    },
+    calls: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['callee', 'kind', 'propagates'],
+        properties: {
+          callee: { type: 'string' },
+          kind: { type: 'string', enum: ['internal', 'external-source-available', 'cross-repo-source-available', 'external-black-box'] },
+          root: { type: 'string', description: 'for cross-repo: which root it was read in' },
+          propagates: { type: 'string' },
+        },
+      },
+    },
+    callers: { type: 'array', items: { type: 'string' } },
+    sharedState: { type: 'array', items: { type: 'string' } },
+    openQuestions: { type: 'array', items: { type: 'string' } },
+    ...CANTON_FIELDS,
+  },
+}
+
+const SYNTHESIS_SCHEMA = {
+  type: 'object',
+  required: ['dossierFile', 'trustBoundaries', 'fragilityClusters', 'thresholds', 'hypothesesStatus', 'unresolved'],
+  properties: {
+    dossierFile: { type: 'string' },
+    trustBoundaries: {
+      type: 'array',
+      items: { type: 'object', required: ['actor', 'entrypoint', 'reaches'], properties: { actor: { type: 'string' }, entrypoint: { type: 'string' }, reaches: { type: 'string' } } },
+    },
+    fragilityClusters: {
+      type: 'array',
+      items: { type: 'object', required: ['area', 'why'], properties: { area: { type: 'string' }, why: { type: 'string' } } },
+    },
+    thresholds: {
+      type: 'array',
+      description: 'Every threshold the analyzed functions rely on, with where n is read from. Disagreements between sources are the point.',
+      items: { type: 'object', required: ['threshold', 'nSource', 'usedBy'], properties: { threshold: { type: 'string' }, nSource: { type: 'string' }, usedBy: { type: 'array', items: { type: 'string' } } } },
+    },
+    hypothesesStatus: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['hypothesis', 'status', 'evidence'],
+        properties: { hypothesis: { type: 'string' }, status: { type: 'string', enum: ['confirmed', 'refuted', 'open'] }, evidence: { type: 'string' } },
+      },
+    },
+    unresolved: { type: 'array', items: { type: 'string' } },
+  },
+}
+
+const PURE_CONTEXT = `This is context building, not vulnerability hunting. Describe structure, invariants, and
+assumptions. Do not name vulnerabilities, propose fixes, write exploits, or assign severity. An unenforced
+assumption is recorded as an unenforced assumption, not as a bug.`
+
+const rootsText = Object.entries(roots).map(([k, v]) => `- ${k}: ${v}`).join('\n')
+const excludeText = exclude.map(e => `- ${e}`).join('\n')
+
+phase('Orient')
+
+const scopeLine = focus ? `Restrict the scan to ${focus} and anything it calls.` : 'Cover the whole path.'
+const seedsText = seeds.length
+  ? `Seed candidates, to be analyzed first and in this order unless orientation finds one does not exist:\n${JSON.stringify(seeds)}`
+  : 'No seed candidates were given.'
+
+const orientation = await agent(
+  `Map the Canton Network code at ${root} well enough to decide where depth is warranted. Pin: ${pin}. ${scopeLine}
+
+Skip paths matching:
+${excludeText}
+
+Read broadly and shallowly. Identify the modules and what each is for; the actors and how much each is
+trusted; the state that outlives a single call, saying for topology state at which snapshot it is read; and
+the entrypoints, each with its kind:
+- daml-choice: a Daml choice. reachableBy is its controller; authorityCarried is the template's signatories.
+  Note nonconsuming choices.
+- daml-create: a template whose creation is reachable from outside through a choice body.
+- http-route: a route in an openapi file under src/main/openapi. reachableBy is its tag (external, internal,
+  admin) and security scheme.
+- trigger: a class extending a *Trigger base. reachableBy is what wakes it; authorityCarried is the party it
+  submits as.
+- grpc-service: a Canton or Splice gRPC service. reachableBy is the member role the interceptor requires.
+- topology-mapping: a TopologyMapping subtype. reachableBy is its required authorizers.
+- console-command, p2p-frame, other: as named.
+Also list every branch on ProtocolVersion you pass while orienting.
+
+Calls may be followed into these checkouts (verify a root exists before relying on it):
+${rootsText}
+
+${seedsText}
+
+Then rank the functions that warrant per-function analysis. Rank by how much of the system's correctness
+rests on them: functions that decide authority, that validate a config or a topology transaction, that
+derive or apply a threshold, that read topology at a snapshot and act on it later, that build a submission
+on behalf of a privileged party, or that sit on a path between an untrusted actor and persistent state. Skip
+getters, setters, pass-throughs and generated code. Order most important first, seeds first. Return at most
+40 candidates.
+
+${PURE_CONTEXT}`,
+  { schema: ORIENTATION_SCHEMA, label: 'orient', phase: 'Orient' },
+)
+
+if (!orientation || orientation.candidates.length === 0) {
+  return { error: 'Orientation found no functions worth analyzing.', root, orientation }
+}
+
+const DEFAULT_LIMIT = 12
+const MAX_LIMIT = 40
+const budgeted = budget.total ? Math.max(4, Math.floor(budget.remaining() / 60_000)) : DEFAULT_LIMIT
+const limit = Math.min(target.limit ?? budgeted, MAX_LIMIT)
+const selected = orientation.candidates.slice(0, limit)
+const dropped = orientation.candidates.length - selected.length
+
+log(
+  `Oriented (${pin}): ${orientation.modules.length} modules, ${orientation.entrypoints.length} entrypoints, ` +
+    `${(orientation.protocolVersionGates ?? []).length} protocol-version gates, ${orientation.candidates.length} candidates. Analyzing ${selected.length}.`,
+)
+if (dropped > 0) {
+  log(`Not analyzed (${dropped}, ranked below the cut): ${orientation.candidates.slice(limit).map(c => c.name).join(', ')}`)
+}
+
+phase('Analyze')
+
+const context = JSON.stringify({
+  pin,
+  language: orientation.language,
+  actors: orientation.actors,
+  entrypoints: orientation.entrypoints,
+  state: orientation.state,
+  protocolVersionGates: orientation.protocolVersionGates ?? [],
+})
+
+const slug = name => name.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'function'
+
+const records = (
+  await pipeline(selected, (candidate, _item, index) =>
+    agent(
+      `Analyze ${candidate.name} in ${candidate.file} (path root ${root}; pin ${pin}). It was selected because: ${candidate.why}
+
+System context established so far:
+${context}
+
+Calls may be followed into these checkouts; when a callee is in one of them it is
+cross-repo-source-available, not a black box (verify the root exists before relying on it):
+${rootsText}
+
+Write the full prose analysis to ${outDir}/functions/${String(index + 1).padStart(2, '0')}-${slug(candidate.name)}.md
+using the Write tool. Its first line names the pin. That file is the deliverable and it should be thorough.
+Then return only the structured record, including the Canton slots: authority, visibility, time, threshold,
+reproduction, pin. Write "none" with a reason in a slot that is genuinely empty.
+
+Follow every call this function makes. When the callee's source is available in this or another root, read
+it, and record in 'propagates' what the caller depends on the callee to establish. If a precondition the
+caller relies on is only established inside a callee, or only on some of the callee's paths, that belongs in
+'assumptions' with 'establishedBy' naming exactly where. If nothing establishes it, say "nothing found". A
+bare Daml fetch of a disclosed contract with no group check is such an assumption. When source is not
+available anywhere, treat the callee as adversarial and record what is assumed about it.
+
+Cite line numbers for every claim. Where you cannot, put it in openQuestions as "unclear; need to inspect X".
+Length is not a goal.
+
+${PURE_CONTEXT}`,
+      {
+        agentType: 'canton-audit-context:canton-function-analyzer',
+        schema: RECORD_SCHEMA,
+        label: candidate.name,
+        phase: 'Analyze',
+      },
+    ),
+  )
+).filter(Boolean)
+
+if (records.length === 0) {
+  return { error: 'Every function analysis failed.', root, selected }
+}
+
+log(`Analyzed ${records.length}/${selected.length}. Prose written to ${outDir}/functions/.`)
+
+phase('Synthesize')
+
+const unestablished = records.flatMap(r =>
+  (r.assumptions ?? [])
+    .filter(a => /nothing found/i.test(a.establishedBy ?? ''))
+    .map(a => `${r.function}: ${a.claim}`),
+)
+
+const hypothesesText = hypotheses.length
+  ? hypotheses.map((h, i) => `${i + 1}. ${h}`).join('\n')
+  : '(none given)'
+
+const synthesis = await agent(
+  `Build the system model for ${root} (pin ${pin}) from the per-function records below. Write it to
+${outDir}/DOSSIER.md using the Write tool, and return the structured summary.
+
+Orientation:
+${JSON.stringify({ modules: orientation.modules, actors: orientation.actors, entrypoints: orientation.entrypoints, state: orientation.state, protocolVersionGates: orientation.protocolVersionGates ?? [] })}
+
+Per-function records:
+${JSON.stringify(records)}
+
+The per-function prose is on disk under ${outDir}/functions/ — read any of it you need.
+
+The dossier starts with the pin and has these sections, in this order, numbered:
+1. Modules. 2. Actors and trust. 3. Entrypoints by kind, with who reaches each and what authority the body
+carries. 4. Cross-function invariants: the ones no single record could state. 5. Disagreements between
+records, both quoted. 6. Unenforced assumptions, carried verbatim. 7. Fragility clusters. 8. Thresholds:
+every n and f the functions rely on and where each reads n from; two sources for the same n is the point of
+the table. 9. Time: topology snapshots read and acted on later, ledger-time uses, protocol-version gates and
+which side is live if known. 10. Hypotheses: for each one below, confirmed with a citation, refuted with a
+citation, or open with the file to read next. 11. Reproduction plan: for each open item, which vehicle.
+12. Open questions, carried forward from every record.
+
+Hypotheses handed in:
+${hypothesesText}
+
+These assumptions were recorded as established by nothing:
+${unestablished.length > 0 ? unestablished.join('\n') : '(none)'}
+Carry them into section 6 verbatim. Do not upgrade them into findings.
+
+${PURE_CONTEXT}`,
+  { schema: SYNTHESIS_SCHEMA, label: 'synthesize', phase: 'Synthesize' },
+)
+
+return {
+  root,
+  pin,
+  dossier: synthesis?.dossierFile ?? `${outDir}/DOSSIER.md`,
+  analyzed: records.map(r => ({ function: r.function, file: r.file, analysis: r.analysisFile, reproduction: r.reproduction?.vehicle })),
+  notAnalyzed: orientation.candidates.slice(limit).map(c => c.name),
+  trustBoundaries: synthesis?.trustBoundaries ?? [],
+  fragilityClusters: synthesis?.fragilityClusters ?? [],
+  thresholds: synthesis?.thresholds ?? [],
+  hypothesesStatus: synthesis?.hypothesesStatus ?? [],
+  unenforcedAssumptions: unestablished,
+  unresolved: synthesis?.unresolved ?? [],
+}

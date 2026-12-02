@@ -1,0 +1,19 @@
+{
+  "name": "verifiedbyhumans",
+  "owner": {
+    "name": "Verified By Humans"
+  },
+  "metadata": {
+    "version": "0.1.0",
+    "description": "Claude Code plugins from Verified By Humans for Canton Network security audits"
+  },
+  "plugins": [
+    {
+      "name": "canton-audit-context",
+      "description": "Audit context building specialised for Canton Network engagements: Daml, Splice, Canton nodes and the BFT orderer.",
+      "version": "0.1.0",
+      "author": { "name": "Verified By Humans" },
+      "source": "./plugins/canton-audit-context"
+    }
+  ]
+}
