@@ -3,7 +3,7 @@
 A Claude Code plugin marketplace. Install inside Claude Code:
 
 ```
-/plugin marketplace add Verified-By-Humans/claude-plugins
+/plugin marketplace add Verified-By-Humans/agent-skills
 /plugin install canton-audit-context@verifiedbyhumans
 ```
 

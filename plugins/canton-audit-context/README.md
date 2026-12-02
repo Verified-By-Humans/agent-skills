@@ -21,11 +21,11 @@ five extra slots per function record.
 **Claude Code**, from the Verified By Humans marketplace:
 
 ```
-/plugin marketplace add Verified-By-Humans/claude-plugins
+/plugin marketplace add Verified-By-Humans/agent-skills
 /plugin install canton-audit-context@verifiedbyhumans
 ```
 
-Or load it from a checkout without installing: `claude --plugin-dir /path/to/claude-plugins/plugins/canton-audit-context`.
+Or load it from a checkout without installing: `claude --plugin-dir /path/to/agent-skills/plugins/canton-audit-context`.
 
 **Any other agent that supports the Agent Skills format** (Codex, and others that read `SKILL.md`): the
 portable unit is the skill directory `skills/canton-audit-context/`. Copy or link it into the place your
