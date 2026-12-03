@@ -149,11 +149,12 @@ def main():
         first = text.lstrip().splitlines()[0] if text.strip() else ""
         if pin:
             report("PASS" if first.startswith(f"Pin: {pin}") else "WARN", "dossier first line is the pin", "" if first.startswith(f"Pin: {pin}") else repr(first[:80]))
-        nums = [int(m) for m in re.findall(r"^#{2,3}\s*(\d+)\.", text, re.M)]
+        # top-level numbered headings only: "## 3. Title", not "### 3.1 Title"
+        nums = [int(m) for m in re.findall(r"^#{2,3}\s*(\d+)\.(?!\d)", text, re.M)]
         top = [n for n in nums if 1 <= n <= 12]
         ok = top[:12] == list(range(1, 13))
         report("PASS" if ok else "FAIL", "dossier has sections 1-12 in order", "" if ok else f"found {top}")
-        m = re.search(r"^#{2,3}\s*6\..*?$(.*?)^#{2,3}\s*7\.", text, re.M | re.S)
+        m = re.search(r"^#{2,3}\s*6\.(?!\d).*?$(.*?)^#{2,3}\s*7\.(?!\d)", text, re.M | re.S)
         carried = len(re.findall(r"^\s*(?:\d+\.|-)\s", m.group(1), re.M)) if m else 0
         unest = sum(1 for _, r in records for a in r.get("assumptions", []) if "nothing found" in (a.get("establishedBy") or "").lower())
         lvl = "PASS" if carried >= unest else "WARN"
