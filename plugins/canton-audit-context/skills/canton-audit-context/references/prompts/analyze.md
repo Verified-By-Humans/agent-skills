@@ -1,18 +1,28 @@
 Analyze {{function}} in {{file}} (path root {{path}}; pin {{pin}}). It was selected because: {{why}}
-
+{{seed_note}}
 System context established so far:
 {{context}}
 
 Calls may be followed into these checkouts; when a callee is in one of them it is
 cross-repo-source-available, not a black box (verify the root exists before relying on it):
 {{roots}}
-
-Write the full prose analysis to {{analysis_file}}. Its first line names the pin. Follow
+{{parents}}
+Write the full prose analysis to {{analysis_file}}. Its first line is exactly "Pin: {{pin}}". Follow
 references/ANALYSIS_FORMAT.md, and add a section titled "Canton slots" before Open Questions covering
 authority, visibility, time, threshold and reproduction, as defined in references/CANTON_RECORD_FIELDS.md.
-That file is the deliverable and it should be thorough. Then return only the structured record as a single
-JSON object matching assets/schemas/record.schema.json, including the Canton slots and the pin. Write "none"
-with a reason in a slot that is genuinely empty.
+That file is the deliverable and it should be thorough.
+
+Then write the structured record as JSON to {{records_file}}, and return the same record as a single JSON
+object matching assets/schemas/record.schema.json. Include the Canton slots: authority, visibility, time,
+threshold, reproduction, otherVersions, pin. Write "none" with a reason in a slot that is genuinely empty.
+The pin field is exactly "{{pin}}" with nothing appended.
+
+otherVersions: for each root above that holds the same project at a different version, say whether this
+function exists there and whether its body is identical, changed or absent, citing the file and lines you
+compared. Use not-checked only with a reason.
+
+reproduction.nearestTest: the closest existing test at the pin, as file path plus suite or test name. Search
+the test directories of the root you are in before writing "none found", and say where you looked.
 
 Follow every call this function makes. When the callee's source is available in this or another root, read
 it, and record in 'propagates' what the caller depends on the callee to establish. If a precondition the

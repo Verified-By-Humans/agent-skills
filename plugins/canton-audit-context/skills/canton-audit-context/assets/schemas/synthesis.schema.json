@@ -87,7 +87,8 @@
         "required": [
           "hypothesis",
           "status",
-          "evidence"
+          "evidence",
+          "qualifications"
         ],
         "properties": {
           "hypothesis": {
@@ -98,11 +99,24 @@
             "enum": [
               "confirmed",
               "refuted",
+              "partial",
               "open"
-            ]
+            ],
+            "description": "partial: holds on some paths or for some clauses and fails on others"
           },
           "evidence": {
             "type": "string"
+          },
+          "qualifications": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "each condition, path or clause on which the status differs; empty when none"
+          },
+          "nextFile": {
+            "type": "string",
+            "description": "for open or partial: the file to read next to decide it"
           }
         }
       }

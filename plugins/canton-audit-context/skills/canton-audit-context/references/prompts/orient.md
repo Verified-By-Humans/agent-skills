@@ -21,15 +21,17 @@ Also list every branch on ProtocolVersion you pass while orienting.
 Calls may be followed into these checkouts (verify a root exists before relying on it):
 {{roots}}
 
+{{parents}}
 {{seeds}}
 
-Then rank the functions that warrant per-function analysis. Rank by how much of the system's correctness
-rests on them: functions that decide authority, that validate a config or a topology transaction, that
-derive or apply a threshold, that read topology at a snapshot and act on it later, that build a submission
-on behalf of a privileged party, or that sit on a path between an untrusted actor and persistent state. Skip
-getters, setters, pass-throughs and generated code. Order most important first, seeds first. Return at most
-40 candidates.
+Then rank the functions that warrant per-function analysis beyond the seeds. Rank by how much of the
+system's correctness rests on them: functions that decide authority, that validate a config or a topology
+transaction, that derive or apply a threshold, that read topology at a snapshot and act on it later, that
+build a submission on behalf of a privileged party, or that sit on a path between an untrusted actor and
+persistent state. Skip getters, setters, pass-throughs and generated code. Order most important first.
+Return at most 40 candidates.
 
-Return a single JSON object matching assets/schemas/orientation.schema.json and nothing else.
+Before returning, write the object you return as JSON to {{out_dir}}/orientation.json. Return a single JSON
+object matching assets/schemas/orientation.schema.json and nothing else.
 
 {{pure_context}}

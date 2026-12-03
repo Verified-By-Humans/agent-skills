@@ -151,7 +151,7 @@
     },
     "candidates": {
       "type": "array",
-      "description": "Functions worth per-function depth, most important first. Seeds first if any were given.",
+      "description": "Functions worth per-function depth beyond the seeds, most important first. Never a seed or part of one.",
       "items": {
         "type": "object",
         "required": [
@@ -184,6 +184,13 @@
             ]
           }
         }
+      }
+    },
+    "seedsMissing": {
+      "type": "array",
+      "description": "Names of seeds, exactly as given, whose function does not exist at the pin. Empty when all exist.",
+      "items": {
+        "type": "string"
       }
     },
     "language": {

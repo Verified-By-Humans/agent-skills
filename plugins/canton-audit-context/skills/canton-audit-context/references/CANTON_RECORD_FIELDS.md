@@ -1,7 +1,7 @@
 # Canton Record Fields
 
 The generic record has invariants, assumptions, calls, callers, shared state and open questions. The Canton
-record adds five fields. They are optional in the schema so that a pure function can leave them empty, but
+record adds five slots, plus `otherVersions` and `pin`. They are optional in the schema so that a pure function can leave them empty, but
 "empty" must be a decision, not an omission: write `none` and say why in one clause.
 
 ## `authority`
@@ -56,15 +56,45 @@ places, that belongs in the dossier's thresholds table.
 
 ## `reproduction`
 
-One of `daml-script`, `integration-test`, `bft-simulation`, `localnet`, `none`, with one clause on why.
+```json
+{ "vehicle": "daml-script", "why": "authority and validation only", "nearestTest": "splice-0.9.1/daml/splice-dso-governance-test/daml/Splice/Scripts/DsoTestUtils.daml, helper setSynchronizerNodeConfig L478-L482" }
+```
+
+`vehicle` is one of `daml-script`, `integration-test`, `bft-simulation`, `localnet`, `none`, with one clause
+on why. `nearestTest` names the closest existing test at the pin as a file path plus suite or test name, so
+the hunting pass starts from a harness that already compiles. Write `none found` only after searching the
+root's test directories, and say where you looked.
 Daml Script can reproduce anything that is only about authority and visibility. Confirmation, ordering,
 timestamps and topology need an integration test (Splice's framework under `apps/app/src/test`), the BFT
 simulation tests (`synchronizer/src/test/.../bftordering/simulation`), or a LocalNet with several sequencers.
 
+## `otherVersions`
+
+```json
+[{ "root": "canton 3.6.1 (upgrade pair)", "status": "identical", "evidence": "canton/community/base/.../AuthorizationGraph.scala L120-L240 compared with canton-3.7.5 L120-L240" }]
+```
+
+For each root that holds the same project at a different version: `identical`, `changed`, `absent` or
+`not-checked` (with a reason), and the file and lines compared. This is what a differential review filters
+on: an identical function needs no second analysis at the other pin.
+
 ## `pin`
 
-The version pair the function was read on, verbatim from the workflow argument. Every prose file starts with
-it as well.
+The version pair the function was read on, exactly as given, with nothing appended. Notes such as "body
+identical in 0.10.4" go in `otherVersions`. Every prose file and the dossier start with the line
+`Pin: <pin>`.
+
+## Output files
+
+Each analysis writes two files with the same stem: `functions/<NN-name>.md` (prose) and
+`records/<NN-name>.json` (this record). Orientation writes `orientation.json`; synthesis writes
+`DOSSIER.md`, `synthesis.json` and `run.json`. `scripts/check-run.py <outDir>` checks them.
+
+## Hypothesis status
+
+The synthesis marks each hypothesis `confirmed`, `refuted`, `partial` or `open`. `partial` means it holds on
+some paths or for some clauses and fails on others; each such condition is listed in `qualifications` with a
+citation. `open` and `partial` carry `nextFile`, the file to read to decide it.
 
 ## Call kinds
 

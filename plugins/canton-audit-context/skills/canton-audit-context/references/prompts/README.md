@@ -11,5 +11,10 @@ these with `scripts/render-prompt.py` and sends the result to a fresh context pe
 | `synthesize.md` | one context with every record | `DOSSIER.md` on disk plus JSON matching `synthesis.schema.json` |
 
 Placeholders: `{{path}}`, `{{pin}}`, `{{scope_line}}`, `{{exclude}}`, `{{roots}}`, `{{seeds}}`,
-`{{function}}`, `{{file}}`, `{{why}}`, `{{context}}`, `{{analysis_file}}`, `{{out_dir}}`, `{{orientation}}`,
-`{{records}}`, `{{hypotheses}}`, `{{unestablished}}`, `{{pure_context}}`.
+`{{parents}}`, `{{function}}`, `{{file}}`, `{{why}}`, `{{seed_note}}`, `{{context}}`, `{{analysis_file}}`,
+`{{records_file}}`, `{{out_dir}}`, `{{orientation}}`, `{{records}}`, `{{hypotheses}}`, `{{unestablished}}`,
+`{{manifest}}`, `{{pure_context}}`.
+
+Seeds are analyzed as given, one each, and orientation ranks only additional candidates. On the manual path
+you apply that rule yourself: analyze every seed, then the top ranked candidates up to the limit, skipping
+any candidate that names part of a seed. `check-run.py` reports a dropped seed when `run.json` is present.

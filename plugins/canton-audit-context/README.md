@@ -47,7 +47,7 @@ Add `--link` to symlink instead of copy. In Codex the skill then appears under `
 | `skills/canton-audit-context/SKILL.md` | yes | Agent Skills frontmatter; the procedure is written for any agent |
 | `references/` | yes | domain notes, record fields, worked examples, analysis format, prompt templates |
 | `assets/schemas/` | yes | the three JSON schemas, generated from the workflow so they cannot drift |
-| `scripts/` | yes | Python 3 standard library and POSIX sh; one Node script to regenerate schemas |
+| `scripts/` | yes | Python 3 standard library and POSIX sh; one Node script to regenerate schemas; `import-journal.py` reads a Claude Code journal |
 | `agents/openai.yaml` | Codex | display metadata only |
 | `agents/canton-function-analyzer.md` (plugin level) | Claude Code | the per-function subagent |
 | `workflows/canton-audit-context.js` (plugin level) | Claude Code | the parallel runner; same prompts and schemas as the templates |
@@ -66,9 +66,42 @@ worktrees in place. Pass `roots` explicitly on any other layout; `scripts/check-
 /canton-audit-context:canton-audit-context {"path": "canton-3.7.5/community/base/src/main/scala/com/digitalasset/canton/topology/processing", "focus": "authorization of topology transactions and force flags", "pin": "Splice 0.10.4 / Canton 3.7.5", "outDir": "examples/canton-2026-12/audit-context/topology", "limit": 12}
 ```
 
-Arguments: `path`, `focus`, `limit`, `outDir`, `pin`, `roots`, `seeds`, `hypotheses`, `exclude`. The
-defaults for `roots` and `exclude` match the audit kit's checkout layout (`canton-3.7.5/`, `splice-0.10.4/`,
-`canton/` at 3.6.1, `splice-0.9.1/`); override them on another layout.
+Arguments: `path`, `focus`, `limit`, `outDir`, `pin`, `roots`, `seeds`, `hypotheses`, `exclude`, `parents`.
+The defaults for `roots` and `exclude` match the audit kit's checkout layout (`canton-3.7.5/`,
+`splice-0.10.4/`, `canton/` at 3.6.1, `splice-0.9.1/`); override them on another layout.
+
+- **Seeds** are analyzed as given, one each, before anything orientation ranks. The limit is raised to cover
+  every seed. A seed whose function does not exist at the pin is reported and skipped.
+- **Parents** are output directories of earlier dossiers. Orientation does not re-rank what they analyzed,
+  analyzers cite them, and the synthesis puts disagreements with them in section 5.
+- **Retries.** Each agent is retried once when it returns nothing. Whatever still failed is listed in the
+  result and in `run.json`; resume the run to finish it.
+
+## Output
+
+```
+<outDir>/
+  orientation.json
+  functions/NN-<name>.md      prose, first line "Pin: <pin>"
+  records/NN-<name>.json      the record: five Canton slots, otherVersions, nearestTest, pin
+  DOSSIER.md                  twelve numbered sections, first line "Pin: <pin>"
+  synthesis.json              hypothesis statuses (confirmed, refuted, partial, open), thresholds, fragility
+  run.json                    the arguments, which functions were selected, analyzed, failed or cut
+```
+
+Check a run before relying on it:
+
+```
+python3 skills/canton-audit-context/scripts/check-run.py <outDir>
+```
+
+Runs made with 0.2.x kept their records only in the Claude Code session journal. Import them, then check
+with `--legacy` so the fields added in 0.3.0 are reported as warnings:
+
+```
+python3 skills/canton-audit-context/scripts/import-journal.py <journal.jsonl> <outDir>
+python3 skills/canton-audit-context/scripts/check-run.py <outDir> --legacy
+```
 
 ## Presets for the audit kit's phase 7
 
@@ -91,8 +124,8 @@ skills/canton-audit-context/
   SKILL.md                                        # portable: Agent Skills format
   references/                                     # notes, fields, examples, analysis format, prompts/
   assets/schemas/                                 # orientation, record, synthesis JSON schemas
-  scripts/                                        # render-prompt, validate-record, collect-unestablished,
-                                                  # check-roots, export-schemas, install-skill
+  scripts/                                        # render-prompt, validate-record, check-run, collect-unestablished,
+                                                  # check-roots, import-journal, export-schemas, install-skill
   agents/openai.yaml                              # Codex display metadata
 agents/canton-function-analyzer.md                # Claude Code subagent
 workflows/canton-audit-context.js                 # Claude Code workflow

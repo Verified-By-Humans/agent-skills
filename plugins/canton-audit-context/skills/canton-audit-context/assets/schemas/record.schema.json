@@ -15,6 +15,7 @@
     "time",
     "threshold",
     "reproduction",
+    "otherVersions",
     "pin"
   ],
   "properties": {
@@ -190,7 +191,8 @@
       "type": "object",
       "required": [
         "vehicle",
-        "why"
+        "why",
+        "nearestTest"
       ],
       "properties": {
         "vehicle": {
@@ -205,11 +207,47 @@
         },
         "why": {
           "type": "string"
+        },
+        "nearestTest": {
+          "type": "string",
+          "description": "the closest existing test: file path and suite or test name, at the pin; or \"none found\" with where you looked"
+        }
+      }
+    },
+    "otherVersions": {
+      "type": "array",
+      "description": "For each root holding the same project at another version: whether this function exists there and whether its body is the same. Empty only when no such root exists.",
+      "items": {
+        "type": "object",
+        "required": [
+          "root",
+          "status",
+          "evidence"
+        ],
+        "properties": {
+          "root": {
+            "type": "string",
+            "description": "the roots label, e.g. \"canton 3.6.1 (upgrade pair)\""
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "identical",
+              "changed",
+              "absent",
+              "not-checked"
+            ]
+          },
+          "evidence": {
+            "type": "string",
+            "description": "file and lines compared, or what changed"
+          }
         }
       }
     },
     "pin": {
-      "type": "string"
+      "type": "string",
+      "description": "exactly the pin given, nothing appended; version notes belong in otherVersions"
     }
   }
 }

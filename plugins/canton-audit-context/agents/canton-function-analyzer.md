@@ -14,13 +14,15 @@ observation underneath is usually still worth keeping; restate it as the structu
 
 ## What you produce
 
-1. **The prose analysis**, written with the Write tool to the path you are given. It starts with one line
-   naming the pin (the version pair) and follows the generic analysis format: purpose, inputs and
+1. **The prose analysis**, written with the Write tool to the path you are given. Its first line is exactly
+   `Pin: <pin>`, and it follows the generic analysis format: purpose, inputs and
    assumptions, outputs and effects, block by block, cross-function dependencies, open questions. Add one
    section before open questions titled **Canton slots** with authority, visibility, time, threshold and
    reproduction written out in prose with lines.
-2. **The structured record** you return. A compact index into the prose. It carries the generic fields and
-   the five Canton fields defined in `{baseDir}/skills/canton-audit-context/references/CANTON_RECORD_FIELDS.md`.
+2. **The structured record**, written as JSON to the records path you are given and also returned. A
+   compact index into the prose. It carries the generic fields, the five Canton slots, `otherVersions` and
+   `pin`, defined in `{baseDir}/skills/canton-audit-context/references/CANTON_RECORD_FIELDS.md`. The `pin`
+   field is exactly the pin you were given; version notes go in `otherVersions`.
 
 ## Read the callees, across repositories
 
@@ -57,7 +59,17 @@ Fill them for every function, writing `none` with a reason when a slot is genuin
   `Thresholds.scala` derives every threshold from the SV count; say which count.
 - **Reproduction.** `daml-script` for authority and visibility claims; `integration-test`,
   `bft-simulation` or `localnet` for confirmation, ordering, timestamp or topology claims; `none` with a
-  reason.
+  reason. Name the nearest existing test in `nearestTest`: search the root's test directories first.
+
+## Other versions
+
+When the roots hold the same project at another version, open the same file there and compare the
+function's body. Record `identical`, `changed` (say what), or `absent`, with the lines compared. A function
+identical at both pins needs no second analysis; that is the fact a differential review filters on.
+
+## Seeds
+
+A seed's name can cover several methods. Analyze everything it names as one analysis, in one prose file.
 
 ## Grounding
 

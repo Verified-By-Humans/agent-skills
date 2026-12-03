@@ -5,7 +5,7 @@ license: CC-BY-SA-4.0. Derivative of Trail of Bits' audit-context-building; see 
 compatibility: Any agent that reads SKILL.md and can read files, write files and run Python 3 for the helper scripts. Claude Code additionally gets a parallel workflow and a dedicated analyzer agent.
 metadata:
   author: verifiedbyhumans
-  version: "0.2.0"
+  version: "0.3.0"
   companion: canton-audit-kit
 allowed-tools: Read Grep Glob Write Bash(python3:*) Bash(node:*) Workflow Task
 ---
@@ -39,20 +39,26 @@ Before starting, decide the **pin** (the version pair, e.g. `Splice 0.10.4 / Can
 **roots** (a map from library to checkout path, so calls into Canton from Splice are followed). Run
 `scripts/check-roots.py` to confirm the roots exist. Optional inputs: **seeds** (functions to analyze
 first, e.g. from the audit kit's `checks/` inventories) and **hypotheses** (statements the dossier must
-confirm, refute or leave open, e.g. the threat model's section 11).
+confirm, refute, mark partial or leave open, e.g. the threat model's section 11) and **parents** (output
+directories of earlier dossiers to cite instead of re-analyzing).
 
 1. **Orient.** Render `orient` with the path, pin, focus, roots and seeds. Read broadly and shallowly. Return
    modules, actors, state, protocol-version gates, and entrypoints each tagged with a kind: `daml-choice`,
    `daml-create`, `http-route`, `trigger`, `grpc-service`, `topology-mapping`, `console-command`,
-   `p2p-frame`, `other`. Rank up to 40 candidate functions. Save as `orientation.json`.
+   `p2p-frame`, `other`. Rank up to 40 candidates beyond the seeds; seeds are analyzed as given, one each,
+   and a ranked candidate that names part of a seed is dropped. Save as `orientation.json`.
 2. **Analyze**, one function per fresh context. Render `analyze` with the function, file, why, the
    orientation as context, the roots and the output path `<outDir>/functions/NN-<name>.md`. Write the prose
-   per `references/ANALYSIS_FORMAT.md` plus a **Canton slots** section; return the record. Append each
-   record to `records.jsonl`. The rules that matter most are in `references/CANTON_RECORD_FIELDS.md` and
+   per `references/ANALYSIS_FORMAT.md` plus a **Canton slots** section, and the record to
+   `<outDir>/records/NN-<name>.json`. The record includes `otherVersions` (is this function identical,
+   changed or absent in the other roots) and `reproduction.nearestTest`. The rules that matter most are in `references/CANTON_RECORD_FIELDS.md` and
    the examples in `references/CANTON_WORKED_EXAMPLES.md`.
 3. **Synthesize.** Run `scripts/collect-unestablished.py <outDir>` to gather every `nothing found`. Render
    `synthesize` with the orientation, the records and the hypotheses. Write `<outDir>/DOSSIER.md` with the
-   twelve numbered sections the prompt lists, and return the summary.
+   twelve numbered sections the prompt lists, plus `synthesis.json` and `run.json`.
+4. **Check.** Run `scripts/check-run.py <outDir>`. It checks every record against the schema, the pin on
+   every file, the five slots, that every seed was analyzed, the twelve sections, that section 6 carries
+   every `nothing found`, and that every hypothesis has a status. Fix or re-run anything it fails.
 
 Keep the limit sensible: twelve functions per run by default, forty at most. Large Canton modules are run
 per target directory with a focus, not whole.
@@ -61,7 +67,10 @@ per target directory with a focus, not whole.
 
 The same three steps run as one parallel workflow:
 `/canton-audit-context:canton-audit-context {"path": "...", "focus": "...", "pin": "...", "outDir": "...", "roots": {...}, "seeds": [...], "hypotheses": [...]}`.
-It dispatches `canton-audit-context:canton-function-analyzer` per function. The workflow's prompts and
+It dispatches `canton-audit-context:canton-function-analyzer` per function, retries an agent once when it
+returns nothing (a network outage, for instance), and reports what still failed so a resume can finish it.
+Runs made with 0.2.x kept records only in the session journal; `scripts/import-journal.py` writes them into
+the output directory and `check-run.py --legacy` checks them. The workflow's prompts and
 schemas are the same text as the templates and JSON files here; `scripts/export-schemas.mjs --check`
 confirms they have not drifted. For a single function, dispatch the analyzer agent directly with the pin
 and roots in the prompt.
@@ -94,5 +103,5 @@ read next. Where two records disagree, both are quoted; that is a fact about the
 - `references/ANALYSIS_FORMAT.md`: the prose layout (Trail of Bits, unchanged).
 - `references/prompts/`: the three prompt templates.
 - `assets/schemas/`: orientation, record and synthesis schemas.
-- `scripts/`: `render-prompt.py`, `validate-record.py`, `collect-unestablished.py`, `check-roots.py`,
-  `export-schemas.mjs`, `install-skill.sh`.
+- `scripts/`: `render-prompt.py`, `validate-record.py`, `check-run.py`, `collect-unestablished.py`,
+  `check-roots.py`, `import-journal.py`, `export-schemas.mjs`, `install-skill.sh`.

@@ -11,7 +11,7 @@
     {
       "name": "canton-audit-context",
       "description": "Audit context building specialised for Canton Network engagements: Daml, Splice, Canton nodes and the BFT orderer.",
-      "version": "0.1.0",
+      "version": "0.3.0",
       "author": {
         "name": "Verified By Humans"
       },
