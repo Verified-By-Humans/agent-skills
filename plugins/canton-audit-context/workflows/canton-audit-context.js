@@ -10,7 +10,7 @@ export const meta = {
   ],
 }
 
-const VERSION = '0.3.0'
+const VERSION = '0.3.1'
 
 const target = typeof args === 'string' ? { path: args } : args ?? {}
 const root = target.path ?? '.'

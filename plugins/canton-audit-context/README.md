@@ -40,6 +40,25 @@ skills/canton-audit-context/scripts/install-skill.sh <repo>/.claude/skills      
 Add `--link` to symlink instead of copy. In Codex the skill then appears under `$canton-audit-context`;
 `agents/openai.yaml` carries its display metadata.
 
+## Documentation server
+
+Installing the plugin also registers the public Canton Network documentation server as `canton-docs`
+(`https://docs.canton.network/mcp`, streamable HTTP, no authentication). It provides
+`search_canton_network_docs` and `query_docs_filesystem_canton_network_docs`. Its best use is the hunting
+pass's first calibration check: is the behaviour documented upstream as intended?
+
+- **Not version-pinned.** It describes the latest release, not Splice 0.10.4 or Canton 3.7.5. Cite source at
+  the pin, or a pinned clone of `canton-network/cf-docs`.
+- **Not live state.** It does not report what MainNet runs.
+- **Not used by the analyzer agent.** The analyzer's tools stay Read, Grep, Glob and Write, so context
+  building reads code only. The main session and the hunting pass use the server.
+
+Other agents: register the same URL as a streamable-HTTP MCP server.
+
+**Privacy.** The plugin sends only the search queries an agent writes to `docs.canton.network`. That site's
+own terms apply. Nothing else leaves the machine through the plugin. Disable the `canton-docs` server in
+`/mcp` if queries about an engagement should not leave it.
+
 ## What is portable and what is Claude-specific
 
 | Piece | Portable | Notes |
@@ -51,6 +70,7 @@ Add `--link` to symlink instead of copy. In Codex the skill then appears under `
 | `agents/openai.yaml` | Codex | display metadata only |
 | `agents/canton-function-analyzer.md` (plugin level) | Claude Code | the per-function subagent |
 | `workflows/canton-audit-context.js` (plugin level) | Claude Code | the parallel runner; same prompts and schemas as the templates |
+| `.mcp.json` (plugin level) | any MCP client | the Canton docs server; register the URL by hand elsewhere |
 
 On an agent without a workflow runner the three steps run sequentially: render the prompt with
 `scripts/render-prompt.py`, send it to a fresh context, validate the JSON that comes back with
@@ -127,6 +147,7 @@ skills/canton-audit-context/
   scripts/                                        # render-prompt, validate-record, check-run, collect-unestablished,
                                                   # check-roots, import-journal, export-schemas, install-skill
   agents/openai.yaml                              # Codex display metadata
+.mcp.json                                         # Canton docs MCP server
 agents/canton-function-analyzer.md                # Claude Code subagent
 workflows/canton-audit-context.js                 # Claude Code workflow
 ```

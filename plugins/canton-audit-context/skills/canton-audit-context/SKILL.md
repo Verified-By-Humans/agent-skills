@@ -5,7 +5,7 @@ license: CC-BY-SA-4.0. Derivative of Trail of Bits' audit-context-building; see 
 compatibility: Any agent that reads SKILL.md and can read files, write files and run Python 3 for the helper scripts. Claude Code additionally gets a parallel workflow and a dedicated analyzer agent.
 metadata:
   author: verifiedbyhumans
-  version: "0.3.0"
+  version: "0.3.1"
   companion: canton-audit-kit
 allowed-tools: Read Grep Glob Write Bash(python3:*) Bash(node:*) Workflow Task
 ---
@@ -74,6 +74,16 @@ the output directory and `check-run.py --legacy` checks them. The workflow's pro
 schemas are the same text as the templates and JSON files here; `scripts/export-schemas.mjs --check`
 confirms they have not drifted. For a single function, dispatch the analyzer agent directly with the pin
 and roots in the prompt.
+
+## Documentation server
+
+The plugin registers the public Canton Network documentation server (`canton-docs`,
+`https://docs.canton.network/mcp`; tools `search_canton_network_docs` and
+`query_docs_filesystem_canton_network_docs`). Use it to check documented intent before calling anything
+unintended: runbooks, release notes, default and recommended settings. It documents the latest release, not
+the pin. Cite version-sensitive claims from source at the pin, or from a pinned checkout of
+`canton-network/cf-docs`. It cannot tell you what a live network runs. On another agent, register the same
+URL as a streamable-HTTP MCP server.
 
 ## What is different from a generic context pass
 
