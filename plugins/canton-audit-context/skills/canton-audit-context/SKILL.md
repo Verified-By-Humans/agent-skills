@@ -6,7 +6,7 @@ compatibility: Any agent that reads SKILL.md and can read files, write files and
 metadata:
   author: verifiedbyhumans
   version: "0.4.0"
-allowed-tools: Read Grep Glob Write Bash(python3:*) Bash(node:*) Workflow Task
+allowed-tools: Read Grep Glob Write Workflow Task
 ---
 
 # Canton Audit Context
@@ -50,11 +50,12 @@ your threat model) and **parents** (output directories of earlier dossiers to ci
    orientation as context, the roots and the output path `<outDir>/functions/NN-<name>.md`. Write the prose
    per `references/ANALYSIS_FORMAT.md` plus a **Canton slots** section, and the record to
    `<outDir>/records/NN-<name>.json`. The record includes `otherVersions` (is this function identical,
-   changed or absent in the other roots) and `reproduction.nearestTest`. The rules that matter most are in `references/CANTON_RECORD_FIELDS.md` and
-   the examples in `references/CANTON_WORKED_EXAMPLES.md`.
-3. **Synthesize.** Run `scripts/collect-unestablished.py <outDir>` to gather every `nothing found`. Render
-   `synthesize` with the orientation, the records (`--records <outDir>/records`) and the hypotheses. Write `<outDir>/DOSSIER.md` with the
-   twelve numbered sections the prompt lists, plus `synthesis.json` and `run.json`.
+   changed or absent in the other roots) and `reproduction.nearestTest`. The rules that matter most are in
+   `references/CANTON_RECORD_FIELDS.md` and the examples in `references/CANTON_WORKED_EXAMPLES.md`.
+3. **Synthesize.** Render `synthesize` with the orientation, the records (`--records <outDir>/records`) and the
+   hypotheses. It includes every `nothing found` in the records; `scripts/collect-unestablished.py <outDir>`
+   also lists those that appear only in the prose. Write `<outDir>/DOSSIER.md` with the twelve numbered
+   sections the prompt lists, plus `synthesis.json` and `run.json`.
 4. **Check.** Run `scripts/check-run.py <outDir>`. It checks every record against the schema, the pin on
    every file, the five slots, that every seed was analyzed, the twelve sections, that section 6 carries
    every `nothing found`, and that every hypothesis has a status. Fix or re-run anything it fails.
@@ -69,10 +70,10 @@ The same three steps run as one parallel workflow:
 It dispatches `canton-audit-context:canton-function-analyzer` per function, retries an agent once when it
 returns nothing (a network outage, for instance), and reports what still failed so a resume can finish it.
 Runs made with 0.2.x kept records only in the session journal; `scripts/import-journal.py` writes them into
-the output directory and `check-run.py --legacy` checks them. The workflow's prompts and
-schemas are the same text as the templates and JSON files here; `scripts/export-schemas.mjs --check`
-confirms the schemas have not drifted. For a single function, dispatch the analyzer agent directly with the pin
-and roots in the prompt.
+the output directory and `check-run.py --legacy` checks them. The workflow uses the
+same schemas as the JSON files here, and prompts equivalent to the templates;
+`scripts/export-schemas.mjs --check` confirms the schemas have not drifted. For a single function, dispatch
+the analyzer agent directly with the pin and roots in the prompt.
 
 ## Documentation server
 
@@ -91,8 +92,8 @@ URL as a streamable-HTTP MCP server.
 2. **A callee in another checkout is `cross-repo-source-available`.** Splice calls Canton; the SV app
    calls the participant admin API; the orderer calls the topology client. Follow the one path the caller
    depends on. Only code absent from every root is adversarial.
-3. **Five slots per record.** Authority, visibility, time, threshold, reproduction. Empty is written as
-   `none` with a reason.
+3. **Five slots per record.** Authority, visibility, time, threshold, reproduction. An empty slot keeps
+   its shape, with `none` and a reason inside.
 4. **The dossier has a thresholds table and a time table.** Thresholds derived from one count, read from
    different places; topology read at a snapshot and acted on later; protocol-version gates and which side
    is live.
@@ -101,8 +102,8 @@ URL as a streamable-HTTP MCP server.
 ## What comes back, and how to read it
 
 The `nothing found` list and the open questions, as in the generic skill. Plus the hypothesis table: each
-statement handed in comes back confirmed with a citation, refuted with a citation, or open with the file to
-read next. Where two records disagree, both are quoted; that is a fact about the code.
+statement handed in comes back confirmed or refuted with a citation, partial with each qualification
+cited, or open with the file to read next. Where two records disagree, both are quoted; that is a fact about the code.
 
 ## Files
 

@@ -1,39 +1,85 @@
-# Verified By Humans — Claude Code plugins
+# Verified By Humans: agent skills
 
-A Claude Code plugin marketplace. Install inside Claude Code:
+Skills for auditing [Canton Network](https://www.canton.network) code with an AI agent. They install as Claude
+Code plugins and also work in Codex and other agents that read `SKILL.md`.
 
-```
-/plugin marketplace add Verified-By-Humans/agent-skills
-/plugin install canton-audit-context@verifiedbyhumans
-```
-
-| Plugin | What it is |
+| Plugin | What it does |
 |---|---|
-| [`canton-audit-context`](plugins/canton-audit-context/README.md) | Audit context building specialised for Canton Network engagements: Daml, Splice, Canton nodes, the BFT orderer. |
+| [`canton-audit-context`](plugins/canton-audit-context/README.md) | Maps Canton code before you look for bugs in it: Daml, Splice, Canton nodes and the BFT orderer. |
 
-## Layout
+## Why use it
 
-```
-.claude-plugin/marketplace.json    # the marketplace manifest; one entry per plugin
-plugins/<name>/                    # one folder per plugin, each with its own .claude-plugin/plugin.json
-```
+In Canton code, the check that makes a function safe is often somewhere else. A Daml choice can run with more
+authority than its caller has, and a Splice trigger can rely on validation that lives in the Canton repository.
+Reviewing one file at a time misses this.
 
-## Adding or updating a plugin
+`canton-audit-context` reads the important functions one by one, follows their calls across repositories, and
+records for each:
 
-1. Put the plugin under `plugins/<name>/` with a `.claude-plugin/plugin.json` and a README.
-2. Add or bump its entry in `.claude-plugin/marketplace.json`; bump `version` in both files together, and
-   wherever else the plugin repeats it (search for the old number).
-3. Run `claude plugin validate plugins/<name>` and `claude plugin validate .claude-plugin/marketplace.json`.
-4. Push. Teammates pick the change up with `/plugin update <name>@verifiedbyhumans`.
+- **Authority:** who can call it, and whose authority it runs with.
+- **Visibility:** which inputs come from someone else, and what checks them.
+- **Time:** which topology snapshot, ledger time and protocol version it depends on.
+- **Threshold:** which quorum it relies on, and where the count comes from.
+- **Reproduction:** how to test a claim about it, and the nearest existing test.
 
-Local use without installing: `claude --plugin-dir plugins/<name>`.
+It then combines these into one dossier, including the assumptions it found nothing in the code to enforce.
+It does not report vulnerabilities or rate severity. It gives the person or agent doing that work a cited map
+to start from.
+
+## Quickstart
+
+You need Claude Code and Git, plus Python 3 to check the result.
+
+1. Install the plugin inside Claude Code:
+
+   ```
+   /plugin marketplace add Verified-By-Humans/agent-skills
+   /plugin install canton-audit-context@verifiedbyhumans
+   ```
+
+2. In an empty folder, get the Canton and Splice source, then start Claude Code there:
+
+   ```
+   git clone --depth 1 --branch v3.7.5 https://github.com/digital-asset/canton
+   git clone --depth 1 --branch 0.10.4 https://github.com/canton-network/splice
+   claude
+   ```
+
+3. Run it on one part of Canton, limited to three functions:
+
+   ```
+   /canton-audit-context:canton-audit-context {"path": "canton/community/base/src/main/scala/com/digitalasset/canton/topology/processing", "focus": "authorization of topology transactions", "pin": "Splice 0.10.4 / Canton 3.7.5", "roots": {"canton 3.7.5": "canton/community", "splice 0.10.4": "splice"}, "limit": 3}
+   ```
+
+   Claude Code asks you to approve the workflow before it starts.
+
+4. When it finishes, ask Claude to check the run with the skill's `check-run.py`. Then open
+   `audit-context/DOSSIER.md`. The analysis of each function is in `audit-context/functions/`.
+
+Each function gets its own agent, so time and token use grow with `limit`. The default is usually 12.
+
+For your own code, change `path`, `pin` and `roots`. The [plugin README](plugins/canton-audit-context/README.md)
+covers every argument, more example targets, and how to check a finished run.
 
 ## Other agents
 
-Each plugin's `skills/<skill>/` directory follows the Agent Skills format and is the portable unit. Copy or
-link it into the directory your agent reads skills from (Codex: `.agents/skills` in the repo or
-`~/.agents/skills`); each skill ships `scripts/install-skill.sh` for that. The `agents/` and `workflows/`
-folders at the plugin level are Claude Code accelerators and are not needed elsewhere.
+Clone this repository and install the skill into the folder your agent reads. For Codex:
+
+```
+git clone https://github.com/Verified-By-Humans/agent-skills
+agent-skills/plugins/canton-audit-context/skills/canton-audit-context/scripts/install-skill.sh ~/.agents/skills
+```
+
+The steps are the same, but functions are analyzed one at a time instead of in parallel.
+
+## Privacy
+
+The Claude Code plugin also connects to the public Canton documentation server at `docs.canton.network`. See
+[what it sends and how to turn it off](plugins/canton-audit-context/README.md#documentation-server).
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

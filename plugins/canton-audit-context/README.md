@@ -29,7 +29,7 @@ Or load it from a checkout without installing: `claude --plugin-dir /path/to/age
 
 **Any other agent that supports the Agent Skills format** (Codex, and others that read `SKILL.md`): the
 portable unit is the skill directory `skills/canton-audit-context/`. Copy or link it into the place your
-agent discovers skills:
+agent discovers skills. From this plugin's folder:
 
 ```
 skills/canton-audit-context/scripts/install-skill.sh <repo>/.agents/skills        # Codex, repo-level
@@ -44,21 +44,21 @@ Add `--link` to symlink instead of copy. In Codex the skill then appears under `
 
 Installing the plugin also registers the public Canton Network documentation server as `canton-docs`
 (`https://docs.canton.network/mcp`, streamable HTTP, no authentication). It provides
-`search_canton_network_docs` and `query_docs_filesystem_canton_network_docs`. Its best use is the hunting
-pass's first calibration check: is the behaviour documented upstream as intended?
+`search_canton_network_docs` and `query_docs_filesystem_canton_network_docs`. Its best use comes
+after this skill, when you look for bugs: is the behaviour documented upstream as intended?
 
 - **Not version-pinned.** It describes the latest release, not the version you pinned. Cite source at
   the pin, or a pinned clone of `canton-network/cf-docs`.
 - **Not live state.** It does not report what MainNet runs.
 - **Not used by the analyzer agent.** The analyzer's tools stay Read, Grep, Glob and Write, so context
-  building reads code only. The main session and the hunting pass use the server.
+  building reads code only. The main session can use the server.
 
 Other agents: register the same URL as a streamable-HTTP MCP server.
 
 **Privacy.** The plugin sends `docs.canton.network` whatever an agent writes in its calls to that server:
 searches and documentation queries. The server also offers a `submit_feedback` tool; deny it if agents should
-not send feedback. That site's own terms apply. The plugin contacts no other server. Disable the `canton-docs` server in
-`/mcp` if queries about an engagement should not leave it.
+not send feedback. That site's own terms apply. The plugin contacts no other server.
+Disable the `canton-docs` server in `/mcp` if queries about an engagement should not leave it.
 
 ## What is portable and what is Claude-specific
 
@@ -66,11 +66,11 @@ not send feedback. That site's own terms apply. The plugin contacts no other ser
 |---|---|---|
 | `skills/canton-audit-context/SKILL.md` | yes | Agent Skills frontmatter; the procedure is written for any agent |
 | `references/` | yes | domain notes, record fields, worked examples, analysis format, prompt templates |
-| `assets/schemas/` | yes | the three JSON schemas, generated from the workflow so they cannot drift |
+| `assets/schemas/` | yes | the three JSON schemas, generated from the workflow; `export-schemas.mjs --check` reports drift |
 | `scripts/` | yes | Python 3 standard library and POSIX sh; one Node script to regenerate schemas; `import-journal.py` reads a Claude Code journal |
 | `agents/openai.yaml` | Codex | display metadata only |
 | `agents/canton-function-analyzer.md` (plugin level) | Claude Code | the per-function subagent |
-| `workflows/canton-audit-context.js` (plugin level) | Claude Code | the parallel runner; same prompts and schemas as the templates |
+| `workflows/canton-audit-context.js` (plugin level) | Claude Code | the parallel runner; same schemas, and prompts equivalent to the templates |
 | `.mcp.json` (plugin level) | any MCP client | the Canton docs server; register the URL by hand elsewhere |
 
 On an agent without a workflow runner the three steps run sequentially: render the prompt with
@@ -118,7 +118,8 @@ Arguments: `path`, `focus`, `limit`, `outDir`, `pin`, `roots`, `seeds`, `hypothe
   run.json                    the arguments, which functions were selected, analyzed, failed or cut
 ```
 
-Check a run before relying on it:
+Check a run before relying on it. In Claude Code, ask it to run the skill's `check-run.py` on the output
+directory. From this plugin's folder in a checkout:
 
 ```
 python3 skills/canton-audit-context/scripts/check-run.py <outDir>
@@ -134,7 +135,7 @@ python3 skills/canton-audit-context/scripts/check-run.py <outDir> --legacy
 
 ## Example targets
 
-Paths assume the side-by-side layout above.
+Paths assume the side-by-side layout above, with the pinned versions checked out.
 
 | Run | path | focus | example hypothesis |
 |---|---|---|---|

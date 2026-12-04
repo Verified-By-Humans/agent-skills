@@ -44,7 +44,8 @@ optional. In Scala, they include every `Either` left, every `fold`, every early 
 
 ## The Canton slots
 
-Fill them for every function, writing `none` with a reason when a slot is genuinely empty.
+Fill them for every function. When a slot is genuinely empty, keep its shape and write `none` with a reason
+inside it.
 
 - **Authority.** Daml: the controllers of the choice, the signatories of the template, and every `create` or
   `exercise` in the body that therefore runs with the signatories' authority. Scala: the party the submission

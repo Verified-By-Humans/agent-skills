@@ -1,8 +1,8 @@
 # Canton Record Fields
 
 The generic record has invariants, assumptions, calls, callers, shared state and open questions. The Canton
-record adds five slots, plus `otherVersions` and `pin`. All are required. When
-a slot is genuinely empty, keep its shape and write `none` with a reason inside it, for example
+record adds five slots, plus `otherVersions` and `pin`. All are required.
+When a slot is genuinely empty, keep its shape and write `none` with a reason inside it, for example
 `"threshold": { "dependsOn": "none", "source": "pure function, reads no count" }`.
 
 ## `authority`
