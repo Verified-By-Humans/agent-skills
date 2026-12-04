@@ -10,6 +10,13 @@ set -eu
 SRC=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 DEST="$1/canton-audit-context"
 mkdir -p "$1"
+# Never replace the source with itself, or copy it into itself.
+REAL_SRC=$(CDPATH= cd -- "$SRC" && pwd -P)
+REAL_TARGET=$(CDPATH= cd -- "$1" && pwd -P)
+case "$REAL_TARGET/" in "$REAL_SRC"/*) INSIDE=1 ;; *) INSIDE=0 ;; esac
+if [ "$INSIDE" = 1 ] || { [ ! -L "$DEST" ] && [ "$DEST" -ef "$SRC" ]; }; then
+  echo "error: $1 is where this skill already lives; choose another directory" >&2; exit 2
+fi
 if [ "${2:-}" = "--link" ]; then
   ln -sfn "$SRC" "$DEST"; echo "linked $DEST -> $SRC"
 else

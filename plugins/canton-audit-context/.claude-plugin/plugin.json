@@ -1,7 +1,7 @@
 {
   "name": "canton-audit-context",
-  "version": "0.3.1",
-  "description": "Audit context building specialised for Canton Network engagements: Daml choices, Splice services and triggers, Canton nodes and the BFT orderer. Follows calls across the Splice and Canton checkouts, records authority, visibility, time and threshold per function, and writes a dossier shaped like the audit kit's threat model.",
+  "version": "0.4.0",
+  "description": "Audit context building specialised for Canton Network engagements: Daml choices, Splice services and triggers, Canton nodes and the BFT orderer. Follows calls across the Splice and Canton checkouts, records authority, visibility, time and threshold per function, and writes a dossier to work from when hunting for bugs.",
   "author": {
     "name": "Verified By Humans",
     "url": "https://github.com/Verified-By-Humans/agent-skills"

@@ -43,7 +43,7 @@ def main():
     if sys.argv[1] == "record":
         for slot in ("authority", "visibility", "time", "threshold", "reproduction"):
             if slot in data and data[slot] in ("", [], {}, None):
-                problems.append(f"record.{slot}: empty; write 'none' with a reason instead")
+                problems.append(f"record.{slot}: empty; keep its shape and write 'none' with a reason inside it")
     for p in problems:
         print(p)
     print("ok" if not problems else f"{len(problems)} problem(s)")

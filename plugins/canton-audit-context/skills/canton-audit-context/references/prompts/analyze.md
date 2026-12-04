@@ -14,7 +14,8 @@ That file is the deliverable and it should be thorough.
 
 Then write the structured record as JSON to {{records_file}}, and return the same record as a single JSON
 object matching assets/schemas/record.schema.json. Include the Canton slots: authority, visibility, time,
-threshold, reproduction, otherVersions, pin. Write "none" with a reason in a slot that is genuinely empty.
+threshold, reproduction, otherVersions, pin. When a slot is genuinely empty, keep its
+shape and write "none" with a reason inside it.
 The pin field is exactly "{{pin}}" with nothing appended.
 
 otherVersions: for each root above that holds the same project at a different version, say whether this

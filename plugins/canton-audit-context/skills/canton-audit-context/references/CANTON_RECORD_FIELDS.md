@@ -1,8 +1,9 @@
 # Canton Record Fields
 
 The generic record has invariants, assumptions, calls, callers, shared state and open questions. The Canton
-record adds five slots, plus `otherVersions` and `pin`. They are optional in the schema so that a pure function can leave them empty, but
-"empty" must be a decision, not an omission: write `none` and say why in one clause.
+record adds five slots, plus `otherVersions` and `pin`. All are required. When
+a slot is genuinely empty, keep its shape and write `none` with a reason inside it, for example
+`"threshold": { "dependsOn": "none", "source": "pure function, reads no count" }`.
 
 ## `authority`
 
@@ -71,7 +72,7 @@ simulation tests (`synchronizer/src/test/.../bftordering/simulation`), or a Loca
 ## `otherVersions`
 
 ```json
-[{ "root": "canton 3.6.1 (upgrade pair)", "status": "identical", "evidence": "canton/community/base/.../AuthorizationGraph.scala L120-L240 compared with canton-3.7.5 L120-L240" }]
+[{ "root": "canton 3.6.1", "status": "identical", "evidence": "canton/community/base/.../AuthorizationGraph.scala L120-L240 compared with canton-3.7.5 L120-L240" }]
 ```
 
 For each root that holds the same project at a different version: `identical`, `changed`, `absent` or

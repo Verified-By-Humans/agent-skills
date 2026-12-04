@@ -1,12 +1,11 @@
 ---
 name: canton-audit-context
 description: Build audit context for Canton Network code before hunting for bugs in it - Daml templates and choices, Splice services and triggers, Canton participant, sequencer, mediator and topology code, and the BFT orderer. Use when starting an audit, threat model or differential review of anything that mentions Canton, Daml, Splice, the Global Synchronizer, DSO, Super Validators, validators, sequencers, mediators or topology transactions. Produces one prose analysis per function plus a dossier; records authority, visibility, time, threshold and a reproduction vehicle per function. For code that is none of these, use a generic audit-context skill instead.
-license: CC-BY-SA-4.0. Derivative of Trail of Bits' audit-context-building; see NOTICE at the plugin root.
+license: CC-BY-SA-4.0. Derivative of Trail of Bits' audit-context-building; see NOTICE.
 compatibility: Any agent that reads SKILL.md and can read files, write files and run Python 3 for the helper scripts. Claude Code additionally gets a parallel workflow and a dedicated analyzer agent.
 metadata:
   author: verifiedbyhumans
-  version: "0.3.1"
-  companion: canton-audit-kit
+  version: "0.4.0"
 allowed-tools: Read Grep Glob Write Bash(python3:*) Bash(node:*) Workflow Task
 ---
 
@@ -30,17 +29,17 @@ Not for code you already hold a dossier for, and not for non-Canton code.
 
 ## The procedure, for any agent
 
-Three steps. Each step's prompt is a template under `references/prompts/`, rendered with
+Three steps and a final check. Each step's prompt is a template under `references/prompts/`, rendered with
 `scripts/render-prompt.py`; each step's output is JSON matching a schema under `assets/schemas/`, checked
 with `scripts/validate-record.py`. Run step 2 in a fresh context per function: the prose is long and the
 context that will use the dossier must survive.
 
 Before starting, decide the **pin** (the version pair, e.g. `Splice 0.10.4 / Canton 3.7.5`) and the
 **roots** (a map from library to checkout path, so calls into Canton from Splice are followed). Run
-`scripts/check-roots.py` to confirm the roots exist. Optional inputs: **seeds** (functions to analyze
-first, e.g. from the audit kit's `checks/` inventories) and **hypotheses** (statements the dossier must
-confirm, refute, mark partial or leave open, e.g. the threat model's section 11) and **parents** (output
-directories of earlier dossiers to cite instead of re-analyzing).
+`scripts/check-roots.py <roots.json>` to confirm the roots exist. Without roots, calls are followed only
+inside the checkout that holds the path. Optional inputs: **seeds** (functions to analyze
+first), **hypotheses** (statements the dossier must confirm, refute, mark partial or leave open, e.g. from
+your threat model) and **parents** (output directories of earlier dossiers to cite instead of re-analyzing).
 
 1. **Orient.** Render `orient` with the path, pin, focus, roots and seeds. Read broadly and shallowly. Return
    modules, actors, state, protocol-version gates, and entrypoints each tagged with a kind: `daml-choice`,
@@ -54,7 +53,7 @@ directories of earlier dossiers to cite instead of re-analyzing).
    changed or absent in the other roots) and `reproduction.nearestTest`. The rules that matter most are in `references/CANTON_RECORD_FIELDS.md` and
    the examples in `references/CANTON_WORKED_EXAMPLES.md`.
 3. **Synthesize.** Run `scripts/collect-unestablished.py <outDir>` to gather every `nothing found`. Render
-   `synthesize` with the orientation, the records and the hypotheses. Write `<outDir>/DOSSIER.md` with the
+   `synthesize` with the orientation, the records (`--records <outDir>/records`) and the hypotheses. Write `<outDir>/DOSSIER.md` with the
    twelve numbered sections the prompt lists, plus `synthesis.json` and `run.json`.
 4. **Check.** Run `scripts/check-run.py <outDir>`. It checks every record against the schema, the pin on
    every file, the five slots, that every seed was analyzed, the twelve sections, that section 6 carries
@@ -72,7 +71,7 @@ returns nothing (a network outage, for instance), and reports what still failed 
 Runs made with 0.2.x kept records only in the session journal; `scripts/import-journal.py` writes them into
 the output directory and `check-run.py --legacy` checks them. The workflow's prompts and
 schemas are the same text as the templates and JSON files here; `scripts/export-schemas.mjs --check`
-confirms they have not drifted. For a single function, dispatch the analyzer agent directly with the pin
+confirms the schemas have not drifted. For a single function, dispatch the analyzer agent directly with the pin
 and roots in the prompt.
 
 ## Documentation server
@@ -108,10 +107,23 @@ read next. Where two records disagree, both are quoted; that is a fact about the
 ## Files
 
 - `references/CANTON_DOMAIN_NOTES.md`: ways in, actors, persistent state, black boxes on Canton.
-- `references/CANTON_RECORD_FIELDS.md`: the five slots and the call kinds.
+- `references/CANTON_RECORD_FIELDS.md`: the five slots, `otherVersions`, `pin`, call kinds, output files and
+  hypothesis statuses.
 - `references/CANTON_WORKED_EXAMPLES.md`: a Daml choice and a Scala trigger from the pinned code.
 - `references/ANALYSIS_FORMAT.md`: the prose layout (Trail of Bits, unchanged).
 - `references/prompts/`: the three prompt templates.
 - `assets/schemas/`: orientation, record and synthesis schemas.
-- `scripts/`: `render-prompt.py`, `validate-record.py`, `check-run.py`, `collect-unestablished.py`,
-  `check-roots.py`, `import-journal.py`, `export-schemas.mjs`, `install-skill.sh`.
+- `agents/openai.yaml`: Codex display metadata.
+- `LICENSE`, `NOTICE`: CC BY-SA 4.0 and the Trail of Bits attribution.
+
+Scripts, under `scripts/`:
+
+- `check-roots.py`: before a run, confirm every checkout in `roots` exists.
+- `render-prompt.py`: fill in a prompt template for one step.
+- `validate-record.py`: check one JSON file against its schema.
+- `collect-unestablished.py`: list every `nothing found` assumption in a run.
+- `check-run.py`: check a whole finished run.
+- `import-journal.py`: recover records from Claude Code runs made with 0.2.x.
+- `install-skill.sh`: copy or link this skill into another agent's skills directory.
+- `export-schemas.mjs`: for maintainers, regenerate the schemas from the workflow. Needs the full plugin; it
+  does not work from a copy of this directory alone.

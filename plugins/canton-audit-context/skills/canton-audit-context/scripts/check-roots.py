@@ -1,32 +1,25 @@
 #!/usr/bin/env python3
 """Verify that every root a run will follow calls into actually exists, and report what each is.
 
-  check-roots.py [roots.json]
-Without an argument, checks the audit kit's default layout relative to the current directory.
+  check-roots.py <roots.json>
+The file maps a label to a checkout path, e.g. {"canton 3.7.5": "canton/community", "splice 0.10.4": "splice"}.
 """
 import json, subprocess, sys
 from pathlib import Path
 
-DEFAULT = {
-    "canton 3.7.5 (steady state)": "canton-3.7.5/community",
-    "splice 0.10.4 (steady state)": "splice-0.10.4",
-    "canton 3.6.1 (upgrade pair)": "canton/community",
-    "splice 0.9.1 (upgrade pair)": "splice-0.9.1",
-}
-
 
 def describe(path):
-    p = Path(path)
-    probe = p if (p / ".git").exists() or (p.parent / ".git").exists() else p
     try:
-        out = subprocess.run(["git", "-C", str(probe), "describe", "--tags", "--always"], capture_output=True, text=True, timeout=10)
+        out = subprocess.run(["git", "-C", path, "describe", "--tags", "--always"], capture_output=True, text=True, timeout=10)
         return out.stdout.strip() or out.stderr.strip()
     except Exception as e:  # noqa: BLE001
         return f"({e})"
 
 
 def main():
-    roots = json.loads(Path(sys.argv[1]).read_text()) if len(sys.argv) > 1 else DEFAULT
+    if len(sys.argv) != 2:
+        sys.exit(__doc__)
+    roots = json.loads(Path(sys.argv[1]).read_text())
     missing = 0
     for label, path in roots.items():
         for part in [s.strip() for s in path.split(",")]:

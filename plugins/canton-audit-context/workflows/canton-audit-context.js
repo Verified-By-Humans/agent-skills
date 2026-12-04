@@ -10,9 +10,11 @@ export const meta = {
   ],
 }
 
-const VERSION = '0.3.1'
+const VERSION = '0.4.0'
 
-const target = typeof args === 'string' ? { path: args } : args ?? {}
+// A slash command can deliver the JSON arguments as text; any other string is a path.
+const input = typeof args === 'string' && args.trim().startsWith('{') ? JSON.parse(args) : args
+const target = typeof input === 'string' ? { path: input } : input ?? {}
 const root = target.path ?? '.'
 const focus = target.focus ?? null
 const outDir = target.outDir ?? 'audit-context'
@@ -21,15 +23,8 @@ const hypotheses = Array.isArray(target.hypotheses) ? target.hypotheses : []
 const parents = Array.isArray(target.parents) ? target.parents : []
 const seedsGiven = Array.isArray(target.seeds) ? target.seeds : []
 
-// Where a call can be followed to. The audit kit's layout is the default; override per engagement.
-// Agents verify a root exists before relying on it.
-const roots = target.roots ?? {
-  'canton 3.7.5 (steady state)': 'canton-3.7.5/community',
-  'splice 0.10.4 (steady state)': 'splice-0.10.4',
-  'canton 3.6.1 (upgrade pair)': 'canton/community',
-  'splice 0.9.1 (upgrade pair)': 'splice-0.9.1',
-  'kit checks and examples': 'checks, examples',
-}
+// Other checkouts a call can be followed into: label -> path. Agents verify a root exists before relying on it.
+const roots = target.roots ?? {}
 
 // Things orientation must not count: tests, the Canton copy vendored inside Splice, generated bindings.
 const exclude = target.exclude ?? [
@@ -170,7 +165,7 @@ const CANTON_FIELDS = {
       type: 'object',
       required: ['root', 'status', 'evidence'],
       properties: {
-        root: { type: 'string', description: 'the roots label, e.g. "canton 3.6.1 (upgrade pair)"' },
+        root: { type: 'string', description: 'the roots label, e.g. "canton 3.6.1"' },
         status: { type: 'string', enum: ['identical', 'changed', 'absent', 'not-checked'] },
         evidence: { type: 'string', description: 'file and lines compared, or what changed' },
       },
@@ -260,6 +255,7 @@ assumptions. Do not name vulnerabilities, propose fixes, write exploits, or assi
 assumption is recorded as an unenforced assumption, not as a bug.`
 
 const rootsText = Object.entries(roots).map(([k, v]) => `- ${k}: ${v}`).join('\n')
+  || '- (none given; follow calls only inside the checkout that holds the path)'
 const excludeText = exclude.map(e => `- ${e}`).join('\n')
 const parentsText = parents.length
   ? `These dossiers already exist for this engagement:\n${parents.map(p => `- ${p} (DOSSIER.md, functions/, records/)`).join('\n')}`
@@ -340,7 +336,7 @@ if (!orientation) {
 }
 
 const missing = new Set(orientation.seedsMissing ?? [])
-const seeds = seedsGiven.filter(s => !missing.has(s.name)).map(s => ({ ...s, seed: true }))
+const seeds = seedsGiven.filter(s => !missing.has(s.name)).map(s => ({ ...s, why: s.why ?? 'it was given as a seed', seed: true }))
 if (missing.size) log(`Seeds not found at ${pin}, skipped: ${[...missing].join(', ')}`)
 
 const ranked = (orientation.candidates ?? []).filter(c => !overlapsSeed(c, seeds))
@@ -358,7 +354,7 @@ const notSelected = [...seeds, ...ranked].slice(limit)
 if (selected.length === 0) {
   return { error: 'Orientation found no functions worth analyzing and no seeds were usable.', root, pin, orientation }
 }
-if (seeds.length > requested) log(`Limit raised from ${requested} to ${limit} so that every seed is analyzed.`)
+if (seeds.length > requested) log(`Limit raised from ${requested} to ${limit} to cover the seeds.`)
 
 log(
   `Oriented (${pin}): ${orientation.modules.length} modules, ${orientation.entrypoints.length} entrypoints, ` +
@@ -395,8 +391,8 @@ Its first line is exactly "Pin: ${pin}". That file is the deliverable and it sho
 
 Then write the structured record you are about to return, as JSON, to
 ${outDir}/records/${fileStem(candidate, index)}.json, and return it. Include the Canton slots: authority,
-visibility, time, threshold, reproduction, otherVersions, pin. Write "none" with a reason in a slot that is
-genuinely empty. The pin field is exactly "${pin}" with nothing appended.
+visibility, time, threshold, reproduction, otherVersions, pin. When a slot is genuinely empty, keep
+its shape and write "none" with a reason inside it. The pin field is exactly "${pin}" with nothing appended.
 
 otherVersions: for each root above that holds the same project at a different version, say whether this
 function exists there and whether its body is identical, changed or absent, citing the file and lines you

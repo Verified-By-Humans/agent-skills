@@ -34,15 +34,15 @@ choice's own controller, a passed vote, or a body that already runs as `dso`.
 **Other Daml facts that fill slots.** `ensure` clauses are invariants on creation only. `getTime` is ledger
 time, bounded to record time by a synchronizer parameter. There are no contract keys: every "the" contract
 (the AmuletRules, the DsoRules) is a uniqueness assumption, usually `nothing found`. Package upgrades make
-record fields optional and `Patchable`; a validator that names only some fields is the first bug class in the
-audit kit's chapter 02.
+record fields optional and `Patchable`; a validator that names only some fields leaves the rest
+unchecked.
 
 ## Splice Scala
 
 **Triggers act as a party.** A class extending a `*Trigger` base polls stores or topology and submits
 commands as the app's party (an SV, the validator operator, a wallet user). Record which party, which
 contract it exercises, and what stops it acting twice (archive-then-require on the ledger, or a Scala-side
-lock). About thirty SV triggers exist; the audit kit's chapter 03 item 5 is the checklist.
+lock).
 
 **HTTP routes carry their trust in the openapi file.** Each route under `apps/*/src/main/openapi/` has
 `tags` (`external`, `internal`, `admin`, ...) and a `security` entry naming a bearer scheme or none. The

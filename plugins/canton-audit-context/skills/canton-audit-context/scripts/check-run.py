@@ -12,6 +12,7 @@ record's pin as WARN instead of FAIL, for runs made with 0.2.x and imported with
 import importlib.util, json, re, sys
 from pathlib import Path
 
+sys.dont_write_bytecode = True  # keep __pycache__ out of the skill directory
 HERE = Path(__file__).resolve().parent
 _spec = importlib.util.spec_from_file_location("validate_record", HERE / "validate-record.py")
 _vr = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(_vr)
@@ -149,13 +150,13 @@ def main():
         first = text.lstrip().splitlines()[0] if text.strip() else ""
         if pin:
             report("PASS" if first.startswith(f"Pin: {pin}") else "WARN", "dossier first line is the pin", "" if first.startswith(f"Pin: {pin}") else repr(first[:80]))
-        # top-level numbered headings only: "## 3. Title", not "### 3.1 Title"
-        nums = [int(m) for m in re.findall(r"^#{2,3}\s*(\d+)\.(?!\d)", text, re.M)]
+        # top-level numbered headings only: "## 3. Title", not "### 1. Item" or "### 3.1 Title"
+        nums = [int(m) for m in re.findall(r"^##\s*(\d+)\.(?!\d)", text, re.M)]
         top = [n for n in nums if 1 <= n <= 12]
         ok = top[:12] == list(range(1, 13))
         report("PASS" if ok else "FAIL", "dossier has sections 1-12 in order", "" if ok else f"found {top}")
-        m = re.search(r"^#{2,3}\s*6\.(?!\d).*?$(.*?)^#{2,3}\s*7\.(?!\d)", text, re.M | re.S)
-        carried = len(re.findall(r"^\s*(?:\d+\.|-)\s", m.group(1), re.M)) if m else 0
+        m = re.search(r"^##\s*6\.(?!\d).*?$(.*?)^##\s*7\.(?!\d)", text, re.M | re.S)
+        carried = len(re.findall(r"^\s*(?:###\s*)?(?:\d+\.|-)\s", m.group(1), re.M)) if m else 0
         unest = sum(1 for _, r in records for a in r.get("assumptions", []) if "nothing found" in (a.get("establishedBy") or "").lower())
         lvl = "PASS" if carried >= unest else "WARN"
         report(lvl, "section 6 carries every unestablished assumption", f"{carried} item(s) for {unest} 'nothing found' in records")

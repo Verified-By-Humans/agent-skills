@@ -1,5 +1,5 @@
 canton-audit-context is a derivative of "audit-context-building" by Omar Inuwa,
-Trail of Bits (https://github.com/trailofbits/claude-code-config), licensed
+Trail of Bits (https://github.com/trailofbits/skills), licensed
 under Creative Commons Attribution-ShareAlike 4.0 International. The workflow
 structure, the analysis format (references/ANALYSIS_FORMAT.md, copied verbatim)
 and the agent instructions derive from that work. This plugin is distributed

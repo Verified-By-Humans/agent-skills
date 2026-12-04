@@ -227,7 +227,7 @@
         "properties": {
           "root": {
             "type": "string",
-            "description": "the roots label, e.g. \"canton 3.6.1 (upgrade pair)\""
+            "description": "the roots label, e.g. \"canton 3.6.1\""
           },
           "status": {
             "type": "string",

@@ -8,13 +8,13 @@ five extra slots per function record.
 
 1. **Orient** over a path with the Canton entrypoint taxonomy: Daml choices with controllers and carried
    authority, HTTP routes with openapi tags, triggers with the party they act as, gRPC services, topology
-   mappings. Lists every protocol-version gate it passes. Accepts seeds from the audit kit's inventories and
-   hypotheses from the threat model.
+   mappings. Lists every protocol-version gate it passes. Accepts seeds (functions to
+   analyze first) and hypotheses (statements to confirm or refute).
 2. **Analyze** each selected function in its own subagent. Prose to disk, one file per function, each stamped
    with the pin. Calls into other checkouts named in `roots` are followed, not treated as black boxes. The
    record carries authority, visibility, time, threshold and a reproduction vehicle.
-3. **Synthesize** a dossier with the sections the audit kit's threat model expects, including a thresholds
-   table, a time table, and a status line per hypothesis.
+3. **Synthesize** a twelve-section dossier, including a thresholds table, a time table, and a status line
+   per hypothesis.
 
 ## Install
 
@@ -47,7 +47,7 @@ Installing the plugin also registers the public Canton Network documentation ser
 `search_canton_network_docs` and `query_docs_filesystem_canton_network_docs`. Its best use is the hunting
 pass's first calibration check: is the behaviour documented upstream as intended?
 
-- **Not version-pinned.** It describes the latest release, not Splice 0.10.4 or Canton 3.7.5. Cite source at
+- **Not version-pinned.** It describes the latest release, not the version you pinned. Cite source at
   the pin, or a pinned clone of `canton-network/cf-docs`.
 - **Not live state.** It does not report what MainNet runs.
 - **Not used by the analyzer agent.** The analyzer's tools stay Read, Grep, Glob and Write, so context
@@ -55,8 +55,9 @@ pass's first calibration check: is the behaviour documented upstream as intended
 
 Other agents: register the same URL as a streamable-HTTP MCP server.
 
-**Privacy.** The plugin sends only the search queries an agent writes to `docs.canton.network`. That site's
-own terms apply. Nothing else leaves the machine through the plugin. Disable the `canton-docs` server in
+**Privacy.** The plugin sends `docs.canton.network` whatever an agent writes in its calls to that server:
+searches and documentation queries. The server also offers a `submit_feedback` tool; deny it if agents should
+not send feedback. That site's own terms apply. The plugin contacts no other server. Disable the `canton-docs` server in
 `/mcp` if queries about an engagement should not leave it.
 
 ## What is portable and what is Claude-specific
@@ -76,22 +77,30 @@ On an agent without a workflow runner the three steps run sequentially: render t
 `scripts/render-prompt.py`, send it to a fresh context, validate the JSON that comes back with
 `scripts/validate-record.py`, repeat per function, then synthesize. The dossier is the same.
 
-The default `roots` and `exclude` values, and the presets below, assume the working directory is a checkout
-of the [canton-audit-kit](https://github.com/Verified-By-Humans/canton-audit-kit) with its submodules and
-worktrees in place. Pass `roots` explicitly on any other layout; `scripts/check-roots.py` verifies them.
+## Roots
+
+`roots` maps a label to a checkout path, so that a call from Splice into Canton is read instead of treated as
+a black box. There is no default: without it, calls are followed only inside the checkout that holds `path`.
+Any folder layout works. For example, with the two repositories cloned side by side:
+
+```json
+{ "canton 3.7.5": "canton/community", "splice 0.10.4": "splice" }
+```
+
+Add a second checkout of the same project at another version to have each function compared across versions.
+Save the map as a file to verify it with `scripts/check-roots.py roots.json`.
 
 ## Run
 
 ```
-/canton-audit-context:canton-audit-context {"path": "canton-3.7.5/community/base/src/main/scala/com/digitalasset/canton/topology/processing", "focus": "authorization of topology transactions and force flags", "pin": "Splice 0.10.4 / Canton 3.7.5", "outDir": "examples/canton-2026-12/audit-context/topology", "limit": 12}
+/canton-audit-context:canton-audit-context {"path": "canton/community/base/src/main/scala/com/digitalasset/canton/topology/processing", "focus": "authorization of topology transactions and force flags", "pin": "Splice 0.10.4 / Canton 3.7.5", "roots": {"canton 3.7.5": "canton/community", "splice 0.10.4": "splice"}, "outDir": "audit-context/topology", "limit": 12}
 ```
 
 Arguments: `path`, `focus`, `limit`, `outDir`, `pin`, `roots`, `seeds`, `hypotheses`, `exclude`, `parents`.
-The defaults for `roots` and `exclude` match the audit kit's checkout layout (`canton-3.7.5/`,
-`splice-0.10.4/`, `canton/` at 3.6.1, `splice-0.9.1/`); override them on another layout.
+`exclude` defaults to tests, generated bindings and the Canton copy vendored inside a `splice*` checkout.
 
 - **Seeds** are analyzed as given, one each, before anything orientation ranks. The limit is raised to cover
-  every seed. A seed whose function does not exist at the pin is reported and skipped.
+  the seeds, up to forty. A seed whose function does not exist at the pin is reported and skipped.
 - **Parents** are output directories of earlier dossiers. Orientation does not re-rank what they analyzed,
   analyzers cite them, and the synthesis puts disagreements with them in section 5.
 - **Retries.** Each agent is retried once when it returns nothing. Whatever still failed is listed in the
@@ -123,17 +132,19 @@ python3 skills/canton-audit-context/scripts/import-journal.py <journal.jsonl> <o
 python3 skills/canton-audit-context/scripts/check-run.py <outDir> --legacy
 ```
 
-## Presets for the audit kit's phase 7
+## Example targets
 
-| Run | path | focus | hypotheses from chapter 01 §11 |
+Paths assume the side-by-side layout above.
+
+| Run | path | focus | example hypothesis |
 |---|---|---|---|
-| topology | `canton-3.7.5/community/base/src/main/scala/com/digitalasset/canton/topology/processing` | authorization, force flags, namespace thresholds | same n for SVs, sequencers, mediators, owners |
-| sv-synchronizer | `splice-0.10.4/apps/sv/src/main/scala/org/lfdecentralizedtrust/splice/sv/onboarding` plus `.../automation/singlesv/onboarding` and `.../offboarding` | who proposes and co-signs sequencer and mediator state; peer reconcilers | Scan's list is the orderer's list |
-| orderer | `canton-3.7.5/community/synchronizer/src/main/scala/com/digitalasset/canton/synchronizer/sequencer/block/bftordering/core/modules` | epoch change, state transfer, topology ticks, pruning | pruning retention exceeds lag |
-| mediator | `canton-3.7.5/community/synchronizer/src/main/scala/com/digitalasset/canton/synchronizer/mediator` | verdict path, quorums, deduplication | none |
-| traffic | `canton-3.7.5/community/traffic-enforcement` with `splice-0.10.4/daml/splice-amulet` as a second focus | credits, debits, who may update an account | traffic balance survives an LSU |
-| lsu | `splice-0.10.4/apps/sv/src/main/scala/org/lfdecentralizedtrust/splice/sv/lsu` and `splice-0.10.4/apps/validator/src/main/scala/org/lfdecentralizedtrust/splice/validator/lsu` | schedule to announcement to roll-forward | none |
-| upgrade (pin Splice 0.9.1 / Canton 3.6.1) | `splice-0.9.1/apps/sv/src/main/scala/org/lfdecentralizedtrust/splice/sv/onboarding` and `.../cometbft` | what the CometBFT side still gated at cutover | no path still decides from CometBFT config |
+| topology | `canton/community/base/src/main/scala/com/digitalasset/canton/topology/processing` | authorization, force flags, namespace thresholds | same n for SVs, sequencers, mediators, owners |
+| sv-synchronizer | `splice/apps/sv/src/main/scala/org/lfdecentralizedtrust/splice/sv/onboarding` plus `.../automation/singlesv/onboarding` and `.../offboarding` | who proposes and co-signs sequencer and mediator state; peer reconcilers | Scan's list is the orderer's list |
+| orderer | `canton/community/synchronizer/src/main/scala/com/digitalasset/canton/synchronizer/sequencer/block/bftordering/core/modules` | epoch change, state transfer, topology ticks, pruning | pruning retention exceeds lag |
+| mediator | `canton/community/synchronizer/src/main/scala/com/digitalasset/canton/synchronizer/mediator` | verdict path, quorums, deduplication | none |
+| traffic | `canton/community/traffic-enforcement` with `splice/daml/splice-amulet` as a second focus | credits, debits, who may update an account | traffic balance survives an LSU |
+| lsu | `splice/apps/sv/src/main/scala/org/lfdecentralizedtrust/splice/sv/lsu` and `splice/apps/validator/src/main/scala/org/lfdecentralizedtrust/splice/validator/lsu` | schedule to announcement to roll-forward | none |
+| upgrade (pin Splice 0.9.1 / Canton 3.6.1) | `splice/apps/sv/src/main/scala/org/lfdecentralizedtrust/splice/sv/onboarding` and `.../cometbft` | what the CometBFT side still gated at cutover | no path still decides from CometBFT config |
 
 ## Layout
 
@@ -142,6 +153,7 @@ python3 skills/canton-audit-context/scripts/check-run.py <outDir> --legacy
 LICENSE, NOTICE                                   # CC BY-SA 4.0, derivative of Trail of Bits' plugin
 skills/canton-audit-context/
   SKILL.md                                        # portable: Agent Skills format
+  LICENSE, NOTICE                                 # copies, so they travel with the skill directory
   references/                                     # notes, fields, examples, analysis format, prompts/
   assets/schemas/                                 # orientation, record, synthesis JSON schemas
   scripts/                                        # render-prompt, validate-record, check-run, collect-unestablished,

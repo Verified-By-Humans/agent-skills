@@ -2,16 +2,16 @@
 """Render one of the prompt templates for an agent that has no workflow runner.
 
 Examples:
-  render-prompt.py orient --path canton-3.7.5/community/base/.../topology/processing \
+  render-prompt.py orient --path canton/community/base/.../topology/processing \
       --pin "Splice 0.10.4 / Canton 3.7.5" --focus "authorization" --roots roots.json --seeds seeds.json
   render-prompt.py analyze --path <root> --pin <pin> --function X --file f.scala --why "..." \
       --context orientation.json --analysis-file audit-context/functions/01-X.md --roots roots.json [--seed]
   render-prompt.py synthesize --path <root> --pin <pin> --out-dir audit-context \
-      --orientation orientation.json --records records.jsonl --hypotheses hypotheses.txt
+      --orientation audit-context/orientation.json --records audit-context/records --hypotheses hypotheses.txt
 
 Standard library only. Prints the prompt to stdout.
 """
-import argparse, json, sys
+import argparse, json, re, sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -23,13 +23,7 @@ PURE_CONTEXT = (
     "assumption is recorded as an unenforced assumption, not as a bug."
 )
 
-DEFAULT_ROOTS = {
-    "canton 3.7.5 (steady state)": "canton-3.7.5/community",
-    "splice 0.10.4 (steady state)": "splice-0.10.4",
-    "canton 3.6.1 (upgrade pair)": "canton/community",
-    "splice 0.9.1 (upgrade pair)": "splice-0.9.1",
-    "kit checks and examples": "checks, examples",
-}
+NO_ROOTS = "- (none given; follow calls only inside the checkout that holds the path)"
 DEFAULT_EXCLUDE = [
     "**/src/test/**", "**/*-test/**", "splice*/canton/**", "splice*/canton-fork/**",
     "**/*Grpc.scala", "**/openapi-ts-client/**", "**/target/**", "**/node_modules/**", "**/.daml/**",
@@ -43,6 +37,8 @@ def load_json(path):
 def load_records(path):
     if not path:
         return []
+    if Path(path).is_dir():
+        return [json.loads(f.read_text()) for f in sorted(Path(path).glob("*.json"))]
     text = Path(path).read_text().strip()
     if not text:
         return []
@@ -61,23 +57,23 @@ def main():
     ap.add_argument("--path", default=".")
     ap.add_argument("--pin", default="unpinned")
     ap.add_argument("--focus")
-    ap.add_argument("--roots", help="JSON file mapping label -> checkout path (default: audit kit layout)")
+    ap.add_argument("--roots", help="JSON file mapping label -> checkout path (default: none)")
     ap.add_argument("--exclude", help="JSON file with a list of glob fragments to skip")
     ap.add_argument("--seeds", help="JSON file with seed candidates [{name,file,why}]")
     ap.add_argument("--parents", nargs="*", default=[], help="output directories of earlier dossiers to cite")
     ap.add_argument("--seed", action="store_true", help="analyze: this function is a seed")
     ap.add_argument("--records-file", help="analyze: where to write the record (default: records/<stem>.json beside functions/)")
     ap.add_argument("--manifest", help="synthesize: run manifest JSON file to write verbatim as run.json")
-    ap.add_argument("--function"); ap.add_argument("--file"); ap.add_argument("--why", default="")
+    ap.add_argument("--function"); ap.add_argument("--file"); ap.add_argument("--why", default="no reason given")
     ap.add_argument("--context", help="orientation JSON (for analyze)")
     ap.add_argument("--analysis-file")
     ap.add_argument("--out-dir", default="audit-context")
     ap.add_argument("--orientation", help="orientation JSON (for synthesize)")
-    ap.add_argument("--records", help="records as a JSON array or JSONL (for synthesize)")
+    ap.add_argument("--records", help="records directory, JSON array or JSONL (for synthesize)")
     ap.add_argument("--hypotheses", help="text file, one hypothesis per line")
     a = ap.parse_args()
 
-    roots = load_json(a.roots) or DEFAULT_ROOTS
+    roots = load_json(a.roots) or {}
     exclude = load_json(a.exclude) or DEFAULT_EXCLUDE
     seeds = load_json(a.seeds) or []
     tpl = (PROMPTS / f"{a.template}.md").read_text()
@@ -86,7 +82,7 @@ def main():
         "path": a.path, "pin": a.pin, "out_dir": a.out_dir, "pure_context": PURE_CONTEXT,
         "scope_line": f"Restrict the scan to {a.focus} and anything it calls." if a.focus else "Cover the whole path.",
         "exclude": bullets(exclude),
-        "roots": "\n".join(f"- {k}: {v}" for k, v in roots.items()),
+        "roots": "\n".join(f"- {k}: {v}" for k, v in roots.items()) or NO_ROOTS,
         "seeds": ("Seeds, which are analyzed as given, one each, before anything you rank:\n" + json.dumps(seeds)
                   + "\nDo not list a seed, or any function a seed's name covers, among your candidates. If a seed's"
                   " function does not exist at the pin, put its name, exactly as given, in seedsMissing.")
@@ -120,17 +116,15 @@ def main():
             "hypotheses": "\n".join(f"{i+1}. {h}" for i, h in enumerate(hyps)) or "(none given)",
             "unestablished": "\n".join(unest) or "(none)",
             "manifest": Path(a.manifest).read_text().strip() if a.manifest else json.dumps(
-                {"version": "0.3.0", "path": a.path, "pin": a.pin, "outDir": a.out_dir, "parents": a.parents,
+                {"version": "0.4.0", "path": a.path, "pin": a.pin, "outDir": a.out_dir, "parents": a.parents,
                  "hypotheses": hyps, "note": "manual run; selected/seed fields not recorded"}),
         })
 
-    out = tpl
-    for k, v in values.items():
-        out = out.replace("{{" + k + "}}", v)
-    leftover = [t for t in ("{{",) if t in out]
-    if leftover:
-        sys.exit("unfilled placeholder in template: " + out[out.index("{{"):out.index("}}") + 2])
-    sys.stdout.write(out)
+    placeholder = re.compile(r"\{\{(\w+)\}\}")
+    unfilled = [k for k in placeholder.findall(tpl) if k not in values]
+    if unfilled:
+        sys.exit("unfilled placeholder in template: " + ", ".join(unfilled))
+    sys.stdout.write(placeholder.sub(lambda m: values[m.group(1)], tpl))
 
 
 if __name__ == "__main__":

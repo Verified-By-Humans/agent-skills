@@ -39,8 +39,7 @@ the SV app's reconcilers diff it against topology. Without it no new SV sequence
 
 **Cross-Function Dependencies:**
 - Callee `validSynchronizerNodeConfig` (internal, `Splice/DSO/DecentralizedSynchronizer.daml`): read it
-  field by field and record which fields of `SynchronizerNodeConfig` it leaves unbounded. Same shape as the
-  audit kit's chapter 02 item 1.
+  field by field and record which fields of `SynchronizerNodeConfig` it leaves unbounded.
 - Callee `fetchAndArchive` with `ForSvNode` (internal, `Splice/Util.daml`): the checked-fetch discipline;
   scopes the archive to this DSO, SV and name.
 - Callers: the SV app's `SvApp` node-config publication; consumers are Scan's `listDsoSequencers`
@@ -62,7 +61,7 @@ the SV app's reconcilers diff it against topology. Without it no new SV sequence
 
 ---
 
-## `SequencerOnboarding.diffDsoRulesWithTopology` in apps/sv/src/main/scala/org/lfdecentralizedtrust/splice/sv/automation/singlesv/onboarding/SvOnboardingSequencerTriggers.scala (L35-L81)
+## `SequencerOnboarding.diffDsoRulesWithTopology` in apps/sv/src/main/scala/org/lfdecentralizedtrust/splice/sv/automation/singlesv/onboarding/SvOnboardingSequencerTriggers.scala (L35-L83)
 
 Pin: Splice 0.10.4 / Canton 3.7.5
 
